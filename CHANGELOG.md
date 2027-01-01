@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current directory can't break it.
 - A slow client no longer delays delivery to the others. One that falls 4 MB
   behind is disconnected.
+- `SIGTERM` shuts the server down cleanly, and invalid options, missing
+  certificates and ports in use print a message instead of a backtrace.
 - Direct messages addressed by callsign are delivered instead of dropped, keep
   their exact text, and go to a reconnected client's newest connection.
 - Text or comments inside `<detail>` no longer disconnect the sender, and a TLS
