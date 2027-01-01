@@ -2,70 +2,30 @@
 
 require "base64"
 require "json"
-require "openssl"
-require "webrick"
-require "webrick/https"
 
 module RubyTAK
-  class EnrollmentServer
-    # IO-like adapter so WEBrick can log through RubyTAK's own logger.
-    class LoggerIO
-      def initialize(logger)
-        @logger = logger
-      end
-
-      def <<(message)
-        @logger.info(message.to_s.chomp)
-        self
-      end
-    end
-
-    attr_reader :logger
-
+  class EnrollmentServer < HTTPSServer
     def initialize(logger: RubyTAK.logger, certificate_authority: CertificateAuthority.new)
-      @logger = logger
+      super(logger: logger)
       @certificate_authority = certificate_authority
-    end
-
-    def start
-      config = RubyTAK.configuration
-      server = WEBrick::HTTPServer.new(
-        Port: config.cert_enrollment_port,
-        BindAddress: "0.0.0.0",
-        SSLEnable: true,
-        SSLCertificate: OpenSSL::X509::Certificate.new(File.read(config.server_crt_path)),
-        SSLPrivateKey: OpenSSL::PKey::RSA.new(File.read(config.server_key_path)),
-        Logger: WEBrick::Log.new(LoggerIO.new(logger), WEBrick::Log::WARN),
-        AccessLog: []
-      )
-      server.mount_proc("/Marti/api/tls/config") { |req, res| with_auth(req, res) { tls_config(req, res) } }
-      server.mount_proc("/Marti/api/tls/signClient/v2") { |req, res| with_auth(req, res) { |username| sign_client(req, res, username) } }
-      server.mount_proc("/Marti/api/tls/profile/enrollment") { |req, res| with_auth(req, res) { res.status = 204 } }
-      server.mount_proc("/") { |req, res| handle_unknown(req, res) }
-      logger.info("Starting #{self.class.name} on port #{config.cert_enrollment_port}")
-      @server = server
-      server.start
-    end
-
-    def shutdown
-      @server&.shutdown
     end
 
     private
 
-    def with_auth(req, res)
+    def port
+      RubyTAK.configuration.cert_enrollment_port
+    end
+
+    def mount(server)
+      server.mount_proc("/Marti/api/tls/config") { |req, res| with_auth(req, res) { tls_config(req, res) } }
+      server.mount_proc("/Marti/api/tls/signClient/v2") { |req, res| with_auth(req, res) { |username| sign_client(req, res, username) } }
+      server.mount_proc("/Marti/api/tls/profile/enrollment") { |req, res| with_auth(req, res) { res.status = 204 } }
+      server.mount_proc("/") { |req, res| handle_unknown(req, res) }
+    end
+
+    def authenticate(req)
       logger.info("ENROLL: #{req.request_method} #{req.path}?#{req.query_string} accept=#{req["Accept"].inspect}")
-
-      encoded = req["Authorization"].to_s.delete_prefix("Basic ")
-      username, password = Base64.decode64(encoded).split(":", 2)
-
-      unless username && Users.authenticate?(username, password)
-        logger.warn("ENROLL: AUTH FAILED #{username.inspect}")
-        res.status = 401
-        return
-      end
-
-      yield username
+      super
     end
 
     def tls_config(_req, res)

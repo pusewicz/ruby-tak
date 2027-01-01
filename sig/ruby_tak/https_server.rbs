@@ -1,0 +1,31 @@
+module RubyTAK
+  class HTTPSServer
+    class LoggerIO
+      @logger: ::Logger
+
+      def initialize: (::Logger logger) -> void
+      def <<: (untyped message) -> self
+    end
+
+    attr_reader logger: ::Logger
+
+    @logger: ::Logger
+    @server: WEBrick::HTTPServer?
+
+    def initialize: (?logger: ::Logger) -> void
+    def start: () -> void
+    def shutdown: () -> void
+
+    private
+
+    # Defined by subclasses
+    %a{rbs:test:skip}
+    def port: () -> Integer
+    %a{rbs:test:skip}
+    def mount: (WEBrick::HTTPServer server) -> void
+
+    def options: () -> Hash[Symbol, untyped]
+    def with_auth: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) { (String) -> void } -> void
+    def authenticate: (WEBrick::HTTPRequest req) -> String?
+  end
+end

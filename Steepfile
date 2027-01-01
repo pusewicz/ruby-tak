@@ -8,6 +8,7 @@ target :lib do
 
   library(
     "base64",
+    "digest",
     "forwardable",
     "json",
     "logger",

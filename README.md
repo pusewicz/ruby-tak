@@ -28,6 +28,17 @@ the same one. To separate them, run for example `ruby_tak user groups alice Red`
 or name the groups when adding: `ruby_tak user add alice Red`. This is unrelated
 to the team color users pick in their app.
 
+## Ports
+
+| Port   | Environment variable | Used for                        |
+| ------ | -------------------- | ------------------------------- |
+| `8089` | `PORT`               | Streaming events                |
+| `8446` | `ENROLLMENT_PORT`    | Getting a client certificate    |
+| `8443` | `API_PORT`           | Sharing data packages and files |
+
+Shared files can be up to 50 MB. They are kept in
+`~/.local/share/ruby_tak/data_packages/` until you delete them.
+
 ## Trusting the certificate
 
 RubyTAK signs its own certificates — there's no public CA — so each client
@@ -57,7 +68,7 @@ Add RubyTAK in iTAK as a **TAK Server**:
 - **Username** / **Password**: an account you added with `ruby_tak user add`
 
 iTAK uses these to get a client certificate from port `8446`, so that port must
-be reachable too. The server only exchanges events with clients that present
+be reachable too. Sharing files uses port `8443`. The server only exchanges events with clients that present
 that certificate or send a valid username and password.
 
 ## Development

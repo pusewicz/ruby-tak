@@ -104,6 +104,12 @@ class ConfigurationTest < Minitest::Test
     assert_raises(RubyTAK::Configuration::ArgumentError) { configuration.cert_enrollment_port = 65_536 }
   end
 
+  def test_api_port
+    assert_equal 8443, configuration.api_port
+    assert_equal 1234, RubyTAK::Configuration.new({ "API_PORT" => "1234" }).api_port
+    assert_raises(RubyTAK::Configuration::ArgumentError) { configuration.api_port = 65_536 }
+  end
+
   def test_hostname_default
     assert_equal Socket.gethostname, configuration.hostname
   end

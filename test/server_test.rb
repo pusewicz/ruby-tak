@@ -711,7 +711,7 @@ class ServerTest < Minitest::Test
 
         config.stub :cot_ssl_port, 0 do
           config.stub :cert_enrollment_port, 0 do
-            run_tls_server(&)
+            config.stub(:api_port, 0) { run_tls_server(&) }
           end
         end
       end
@@ -728,7 +728,7 @@ class ServerTest < Minitest::Test
 
     yield server, port
   ensure
-    server.instance_variable_get(:@enrollment_server).shutdown
+    server.instance_variable_get(:@https_servers).each_value(&:shutdown)
     tcp_server.close
     server_thread.kill
     begin

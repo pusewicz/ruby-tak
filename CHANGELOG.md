@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Clients can share data packages and other files through a new HTTPS API on
+  port `8443` (`API_PORT`). Files are visible to users who share a group with
+  the uploader.
 - Clients see where everyone is as soon as they connect, and are told when
   someone disconnects.
 - Users can be assigned to groups (`ruby_tak user groups USERNAME [GROUP...]`)

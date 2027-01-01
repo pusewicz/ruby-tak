@@ -17,14 +17,15 @@ module RubyTAK
       new.start
     end
 
-    def initialize(logger: RubyTAK.logger, enrollment_server: EnrollmentServer.new(logger: logger))
+    def initialize(logger: RubyTAK.logger, enrollment_server: EnrollmentServer.new(logger: logger),
+                   data_package_server: DataPackageServer.new(logger: logger))
       @port = RubyTAK.configuration.cot_ssl_port
       @logger = logger
       @clients = ::Set.new
       @clients_mutex = Mutex.new
       @in_flight_count = 0
       @in_flight_mutex = Mutex.new
-      @enrollment_server = enrollment_server
+      @https_servers = { "EnrollmentServer" => enrollment_server, "DataPackageServer" => data_package_server }
       logger.info("Starting #{self.class.name} v#{RubyTAK::VERSION} on port #{@port}")
       @server = TCPServer.new("0.0.0.0", @port)
     end
@@ -35,8 +36,7 @@ module RubyTAK
       ssl_context
       logger.warn("There are no users yet. Add one with: ruby_tak user add USERNAME") if Users.all.empty?
       start_connection_watchdog
-      enrollment_thread = start_enrollment_server
-      enrollment_thread.report_on_exception = false
+      @https_servers.each { |name, server| start_https_server(name, server) }
       loop do
         socket = @server.accept
         accept_connection(socket)
@@ -47,11 +47,11 @@ module RubyTAK
 
     private
 
-    def start_enrollment_server
+    def start_https_server(name, server)
       Thread.start do
-        @enrollment_server.start
+        server.start
       rescue StandardError => e
-        logger.error("EnrollmentServer failed to start: #{e.class} #{e.message}")
+        logger.error("#{name} failed to start: #{e.class} #{e.message}")
       end
     end
 
@@ -60,7 +60,7 @@ module RubyTAK
       # Forget everyone first, so that nobody is told about the others leaving
       clients_to_close = @clients_mutex.synchronize { @clients.to_a.tap { @clients.clear } }
       clients_to_close.each { |client| close(client) }
-      @enrollment_server.shutdown
+      @https_servers.each_value(&:shutdown)
       @server.close
     end
 

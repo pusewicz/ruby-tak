@@ -11,6 +11,7 @@ module RubyTAK
 
     attr_reader cot_ssl_port: Integer
     attr_reader cert_enrollment_port: Integer
+    attr_reader api_port: Integer
     attr_accessor ca_crt: String
     attr_accessor ca_key: String
     attr_accessor server_crt: String
@@ -28,6 +29,7 @@ module RubyTAK
     def subdirectory: () -> String
     def cot_ssl_port=: (String | Integer value) -> Integer
     def cert_enrollment_port=: (String | Integer value) -> Integer
+    def api_port=: (String | Integer value) -> Integer
     def certs_dir: () -> Pathname
     def data_package_dir: () -> Pathname
 
