@@ -7,7 +7,7 @@ module RubyTAK
   class Client
     class TooSlow < RubyTAK::Error; end
 
-    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at, :position
+    attr_reader :uid, :username, :access_groups, :remote_addr, :callsign, :group, :last_activity_at, :position
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
     MAX_LOGIN_SIZE = 16 * 1024 # before authenticating
@@ -143,10 +143,6 @@ module RubyTAK
 
       messages
     end
-
-    protected
-
-    attr_reader :access_groups
 
     private
 

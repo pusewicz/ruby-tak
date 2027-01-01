@@ -1,0 +1,46 @@
+module RubyTAK
+  interface _PackageFinder
+    def find: (String? hash, String username) -> DataPackages::package
+  end
+
+  module MissionRoutes : HTTPSServer, _PackageFinder
+    MAX_JSON_SIZE: Integer
+    HANDLERS: Hash[Array[String?], Symbol]
+    OPEN: Array[Symbol]
+
+    @missions: Missions
+
+    private
+
+    def missions: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def find_mission: (Mission? mission, String username) -> Mission
+    def reply: (WEBrick::HTTPResponse res, String type, untyped data, ?status: Integer) -> void
+    def list_missions: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def view: (Mission mission, String username) -> Mission::json
+    def put_mission: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, String name) -> void
+    def groups_for: (String? names, String username) -> Array[String]
+    def client_uid: (Hash[String, String] params) -> String
+    def show_mission: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def delete_mission: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def subscribe: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def show_subscription: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def subscription: (Mission mission, String username, String uid) -> Mission::json
+    def unsubscribe: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_subscribers: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_subscriptions: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def show_role: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def add_contents: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def remove_contents: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_changes: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_events: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_log: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_layers: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def list_invitations: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, ?Mission? mission) -> void
+    def put_keywords: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def put_password: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def delete_password: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username, Mission mission) -> void
+    def require_owner: (Mission mission, String username) -> void
+    def require_writer: (Mission mission, String username) -> void
+    def password?: (WEBrick::HTTPRequest req, Mission mission) -> bool
+  end
+end

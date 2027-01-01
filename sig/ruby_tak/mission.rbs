@@ -1,0 +1,41 @@
+module RubyTAK
+  class Mission
+    type json = Hash[Symbol, untyped]
+
+    OWNER: String
+    SUBSCRIBER: String
+    READ_ONLY: String
+    PERMISSIONS: Hash[String, Array[String]]
+    MAX_CHANGES: Integer
+
+    attr_reader data: Hash[String, untyped]
+
+    def self.role: (String type) -> json
+
+    def initialize: (Hash[String, untyped] data) -> void
+    def with: (Hash[String, untyped] changes) -> Mission
+    def name: () -> String
+    def guid: () -> String
+    def password: () -> Hash[String, String]?
+    def items: () -> Hash[String, Hash[String, untyped]]
+    def files: () -> Hash[String, Hash[String, untyped]]
+    def subscriptions: () -> Array[Hash[String, String]]
+    def owner?: (String? username) -> bool
+    def visible_to?: (String? username, Array[String] groups) -> bool
+    def member?: (String? username) -> bool
+    def writer?: (String? username) -> bool
+    def subscription: (String? username, String uid) -> Hash[String, String]?
+    def subscribe: (String username, String uid, String now) -> Mission
+    def unsubscribe: (String username, String uid) -> Mission
+    def log: (Hash[String, untyped] change) -> Mission
+    def summary: () -> json
+    def describe: () -> json
+    def describe_subscription: (Hash[String, String] subscription) -> json
+    def changes: () -> Array[json]
+    def describe_change: (Hash[String, untyped] change) -> json
+
+    private
+
+    def describe_file: (Hash[String, untyped] file) -> json
+  end
+end

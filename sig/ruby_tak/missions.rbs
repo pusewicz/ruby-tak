@@ -1,0 +1,49 @@
+module RubyTAK
+  class Missions
+    type recent = Hash[String, untyped]
+
+    class Invalid < Error
+    end
+
+    NAME: Regexp
+    MAX_EVENT_SIZE: Integer
+    MAX_RECENT: Integer
+    MAX_CONTENTS: Integer
+
+    @directory: Pathname
+    @mutex: Thread::Mutex
+    @recent: Hash[[String?, String], recent]
+    @listener: (^(Message, Mission, bool, String?) -> void)?
+    @missions: Hash[String, Mission]
+
+    def initialize: (?directory: Pathname) -> void
+    def on_notice: () { (Message, Mission, bool, String?) -> void } -> void
+    def all: () -> Array[Mission]
+    def find: (String name) -> Mission?
+    def find_by_guid: (String guid) -> Mission?
+    def put: (String name, username: String, uid: String, groups: Array[String], **untyped details) -> Mission?
+    def delete: (Mission mission, String? uid) -> void
+    def subscribe: (Mission mission, String username, String uid) -> Mission
+    def unsubscribe: (Mission mission, String username, String uid) -> Mission
+    def change: (Mission mission, Hash[String, untyped] attributes) -> Mission
+    def add_file: (Mission mission, DataPackages::package package, String uid) -> Mission
+    def remove_file: (Mission mission, String hash, String? uid) -> Mission
+    def add_item: (Mission mission, String item_uid, String uid, username: String?, groups: Array[String]) -> Mission
+    def remove_item: (Mission mission, String item_uid, String? uid) -> Mission
+    def record: (Message event, username: String?, uid: String, groups: Array[String]) -> void
+
+    private
+
+    def now: () -> String
+    def build: (String name, String username, String uid, Array[String] groups) -> Mission
+    def change_contents: (Mission mission, String type, String? uid, Hash[String, untyped] subject) { (Mission) -> Mission } -> Mission
+    def update: (Mission mission) { (Mission) -> Mission } -> Mission
+    def save: (Mission mission) -> Mission
+    def load: (String path) -> Mission?
+    def file: (Mission mission) -> Pathname
+    def remember: ([String?, String] key, recent event) -> void
+    def recent: (String uid, String? username, Array[String] groups) -> recent?
+    def notify_change: (Mission mission, Hash[String, untyped] change) -> void
+    def notify: (String type, String action, Mission mission, String? uid, ?Hash[Symbol, untyped]? change) -> void
+  end
+end

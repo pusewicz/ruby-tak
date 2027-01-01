@@ -975,6 +975,37 @@ class ServerTest < Minitest::Test
     end
   end
 
+  def test_subscribers_are_told_about_mission_changes
+    with_tls_server do |server, port|
+      missions = server.instance_variable_get(:@missions)
+      author, subscriber, other = %w[A S O].map { connect_as(port, it) }
+      mission = missions.put("Told", username: "rubytak", uid: "A", groups: [RubyTAK::Users::DEFAULT_GROUP])
+      missions.subscribe(mission, "rubytak", "S")
+      author.write('<event uid="ITEM" type="b-m-p-s-m"><detail><marti><dest mission="Told"/></marti></detail></event>')
+
+      assert_includes read_until(subscriber, "b-m-p-s-m"), "t-x-m-c"
+      assert_includes read_until(other, "t-x-m-n"), 'name="Told"'
+      refute_match(/ITEM|t-x-m-/, ping(other) + ping(author))
+    ensure
+      missions.delete(mission, nil)
+    end
+  end
+
+  def test_event_for_a_mission_that_cannot_take_it_is_dropped
+    with_tls_server do |server, port|
+      missions = server.instance_variable_get(:@missions)
+      mission = missions.put("Full", username: "rubytak", uid: "X", groups: [])
+      missions.change(mission, "items" => (1..RubyTAK::Missions::MAX_CONTENTS).to_h { [it.to_s, {}] })
+      author = connect_as(port, "A")
+      %w[Full Missing].each { author.write(%(<event uid="I" type="b-m-p"><detail><marti><dest mission="#{it}"/></marti></detail></event>)) }
+
+      assert_includes ping(author), "takPong"
+      refute missions.find("Full").items.key?("I")
+    ensure
+      missions.delete(mission, nil)
+    end
+  end
+
   def test_passwords_are_not_logged
     log_output = StringIO.new
     @logger = Logger.new(log_output)

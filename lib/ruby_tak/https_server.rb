@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "base64"
+require "json"
 require "openssl"
 require "webrick"
 require "webrick/https"
@@ -75,6 +76,16 @@ module RubyTAK
 
       logger.warn("AUTH FAILED #{username.inspect} for #{req.path.inspect}")
       nil
+    end
+
+    def json(res, object)
+      res.content_type = "application/json"
+      res.body = JSON.generate(object)
+    end
+
+    # Query parameters. Clients disagree on creatorUid or CreatorUid.
+    def params(req)
+      WEBrick::HTTPUtils.parse_query(req.query_string).to_h { |key, value| [key.downcase, value.to_s] }
     end
 
     # Reads the body in pieces, so that a huge one is refused before it fills the memory

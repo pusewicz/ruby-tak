@@ -1,10 +1,19 @@
 module RubyTAK
   class DataPackageServer < HTTPSServer
+    include MissionRoutes
+
+    class Handler < WEBrick::HTTPServlet::ProcHandler
+      alias do_DELETE do_GET
+    end
+
     MAX_UPLOAD_SIZE: Integer
 
     @packages: DataPackages
+    @missions: Missions
 
-    def initialize: (?logger: ::Logger, ?packages: DataPackages) -> void
+    def initialize: (?logger: ::Logger, ?packages: DataPackages, ?missions: Missions) -> void
+
+    def find: (String? hash, String username) -> DataPackages::package
 
     private
 
@@ -21,13 +30,11 @@ module RubyTAK
     def version: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
     def version_config: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
     def unknown: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
-    def json: (WEBrick::HTTPResponse res, Hash[Symbol, untyped] object) -> void
-    def find: (String? hash, String username) -> DataPackages::package
+    def find_in_missions: (String? hash, String username, Array[String] groups) -> DataPackages::package?
     def send_package: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, DataPackages::package package) -> void
     def package_url: (WEBrick::HTTPRequest req, DataPackages::package package) -> String
     def describe: (DataPackages::package package, Integer index) -> Hash[Symbol, untyped]
     def store: (WEBrick::HTTPRequest req, String username) -> DataPackages::package
-    def params: (WEBrick::HTTPRequest req) -> Hash[String, String]
     def read_upload: (WEBrick::HTTPRequest req) -> [String, String?, String?]
   end
 end

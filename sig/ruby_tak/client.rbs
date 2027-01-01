@@ -38,6 +38,7 @@ module RubyTAK
     def authenticated?: () -> bool
     def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String]) -> void
     def readpartial: (Integer maxlen) -> String
+    attr_reader access_groups: Array[String]
     def shares_group?: (Client other) -> bool
     def deliver: (Message message) -> void
     def switch_to_protobuf: (Message response) -> void
@@ -48,8 +49,6 @@ module RubyTAK
     def touch: () -> Time
     def user=: (Message event) -> String?
     def extract_messages: (String data) -> Array[String]
-
-    attr_reader access_groups: Array[String]
 
     private
 

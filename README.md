@@ -36,11 +36,12 @@ to the team color users pick in their app.
 | ------ | -------------------- | ------------------------------- |
 | `8089` | `PORT`               | Streaming events                |
 | `8446` | `ENROLLMENT_PORT`    | Getting a client certificate    |
-| `8443` | `API_PORT`           | Sharing data packages and files |
+| `8443` | `API_PORT`           | Data packages, files, missions  |
 
 Shared files can be up to 50 MB. They are kept in
 `~/.local/share/ruby_tak/data_packages/` until you delete them
-(each has a `.json` file next to it).
+(each has a `.json` file next to it). Missions are kept in
+`~/.local/share/ruby_tak/missions/`.
 
 ## Trusting the certificate
 

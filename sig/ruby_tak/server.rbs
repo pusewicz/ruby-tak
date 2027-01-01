@@ -11,6 +11,7 @@ module RubyTAK
     @in_flight_count: Integer
     @in_flight_mutex: Thread::Mutex
     @https_servers: Hash[String, HTTPSServer]
+    @missions: Missions
     @server: TCPServer
     @ssl_context: OpenSSL::SSL::SSLContext?
 
@@ -18,7 +19,7 @@ module RubyTAK
 
     def self.start: () -> void
 
-    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?data_package_server: HTTPSServer) -> void
+    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?missions: Missions, ?data_package_server: HTTPSServer) -> void
     def start: () -> void
 
     private
@@ -35,6 +36,8 @@ module RubyTAK
     def handle_disconnect: (Client client) -> void
     def handle_event: (Client client, Message message) -> void
     def send_to_dests: (Client client, Message message) -> void
+    def record_for_missions: (Client client, Message message) -> void
+    def send_to_mission: (Message message, Mission mission, bool subscribers_only, String? uid) -> void
     def addressed_to?: (Client client, Hash[Symbol, String] dest) -> bool
     def authenticated_clients: () -> Array[Client]
     def peers_of: (Client client) -> Array[Client]

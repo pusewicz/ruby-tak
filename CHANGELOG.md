@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Missions (Data Sync): clients can create missions, subscribe to them, and share
+  map items and files in them, optionally behind a password. Only users who share
+  a group with the creator can see a mission. Invitations and log entries are not
+  supported.
 - `ruby_tak server --protobuf` (or `TAK_PROTOBUF=1`) offers clients version 1 of
   the TAK Protocol, which takes about half the bandwidth of XML. It is off by
   default because it has not been tested with a real device yet.

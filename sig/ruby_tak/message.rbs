@@ -31,6 +31,7 @@ module RubyTAK
     def stale?: (?Time now) -> bool
     def marti?: () -> bool
     def marti_dests: () -> Array[Hash[Symbol, String]]
+    def item_details: () -> Hash[String, untyped]
     def contact: () -> untyped
     def cot: () -> untyped
     def group: () -> untyped
@@ -41,6 +42,7 @@ module RubyTAK
 
     private
 
+    def first_attribute: (*String paths) -> String?
     def child_elements: (untyped node) -> Array[untyped]
     def parsed_message: () -> untyped
   end

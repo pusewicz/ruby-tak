@@ -5,13 +5,27 @@ require "json"
 require "stringio"
 
 module RubyTAK
-  # The part of TAK Server's "Marti" API that clients use to share files
+  # The part of TAK Server's "Marti" API that clients use to share files and missions
   class DataPackageServer < HTTPSServer
+    include MissionRoutes
+
+    # WEBrick answers DELETE with 405 unless told otherwise
+    class Handler < WEBrick::HTTPServlet::ProcHandler
+      alias do_DELETE do_GET # rubocop:disable Naming/MethodName
+    end
+
     MAX_UPLOAD_SIZE = 50 * 1024 * 1024 # 50MB, held in memory while uploading
 
-    def initialize(logger: RubyTAK.logger, packages: DataPackages.new)
+    def initialize(logger: RubyTAK.logger, packages: DataPackages.new, missions: Missions.new)
       super(logger: logger)
       @packages = packages
+      @missions = missions
+    end
+
+    # Raises if there is no such file, or the user may not have it
+    def find(hash, username)
+      groups = Users.groups(username)
+      @packages.find(hash, username, groups) || find_in_missions(hash, username, groups) || raise(WEBrick::HTTPStatus::NotFound, "no such package")
     end
 
     private
@@ -38,21 +52,25 @@ module RubyTAK
         "/Marti/sync/content" => :content,
         "/Marti/sync/search" => :search,
         "/Marti/api/sync/metadata" => :metadata,
+        "/Marti/api/missions" => :missions,
         "/Marti/api/version" => :version,
         "/Marti/api/version/config" => :version_config,
         "/" => :unknown
       }.each do |path, handler|
-        server.mount_proc(path) do |req, res|
-          logger.info("API: #{req.request_method} #{req.path.inspect}")
+        call = lambda do |req, res|
           with_auth(req, res) { |username| send(handler, req, res, username) }
-        rescue WEBrick::HTTPStatus::RequestEntityTooLarge
+        rescue WEBrick::HTTPStatus::RequestEntityTooLarge => e
+          res.status = e.code
           raise
         rescue WEBrick::HTTPStatus::ClientError => e
           # Left to itself, WEBrick closes the connection without reading the rest
           # of the request, and the client sees a reset instead of this status
           res.status = e.code
           res.body = e.message
+        ensure
+          logger.info("API: #{req.request_method} #{req.path.inspect} -> #{res.status}")
         end
+        server.mount(path, Handler.new(call))
       end
     end
 
@@ -108,13 +126,12 @@ module RubyTAK
       raise WEBrick::HTTPStatus::NotFound, "#{req.path} is not supported"
     end
 
-    def json(res, object)
-      res.content_type = "application/json"
-      res.body = JSON.generate(object)
-    end
-
-    def find(hash, username)
-      @packages.find(hash, username, Users.groups(username)) || raise(WEBrick::HTTPStatus::NotFound, "no such package")
+    # A mission can have files from users who share no group with this one
+    def find_in_missions(hash, username, groups)
+      mission = @missions.all.find do |mission|
+        mission.files.key?(hash.to_s.downcase) && mission.visible_to?(username, groups) && (mission.password.nil? || mission.member?(username))
+      end
+      @packages.find(hash, mission.files[hash.to_s.downcase]["submitter"], []) if mission
     end
 
     def send_package(req, res, package)
@@ -158,11 +175,6 @@ module RubyTAK
 
       @packages.add(content, submitter: username, groups: Users.groups(username), mime_type: mime_type,
                              name: params["filename"] || params["name"] || name, creator_uid: params["creatoruid"])
-    end
-
-    # Query parameters. Clients disagree on creatorUid or CreatorUid.
-    def params(req)
-      WEBrick::HTTPUtils.parse_query(req.query_string).to_h { |key, value| [key.downcase, value.to_s] }
     end
 
     # The file is either the whole body or the first file in a form

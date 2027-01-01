@@ -2,13 +2,22 @@ module WEBrick
   class HTTPServer
     def initialize: (?Hash[Symbol, untyped] config, ?untyped default) -> void
     def mount_proc: (String dir) { (HTTPRequest, HTTPResponse) -> void } -> void
+    def mount: (String dir, HTTPServlet::ProcHandler servlet) -> void
     def start: () -> void
     def shutdown: () -> void
+  end
+
+  module HTTPServlet
+    class ProcHandler
+      def initialize: (^(HTTPRequest, HTTPResponse) -> void proc) -> void
+      def do_GET: (HTTPRequest request, HTTPResponse response) -> void
+    end
   end
 
   class HTTPRequest
     def request_method: () -> String
     def path: () -> String
+    def unparsed_uri: () -> String
     def query_string: () -> String?
     def content_type: () -> String?
     def body: () -> String?
@@ -50,6 +59,8 @@ module WEBrick
     end
     class NotFound < ClientError
     end
+    class Conflict < ClientError
+    end
     class MethodNotAllowed < ClientError
     end
     class RequestEntityTooLarge < ClientError
@@ -63,6 +74,7 @@ module WEBrick
               | ...
     end
 
+    def self.unescape: (String text) -> String
     def self.parse_query: (String? query) -> Hash[String, FormData]
     def self.parse_form_data: (untyped io, String boundary) -> Hash[String, FormData]
   end
