@@ -20,6 +20,13 @@ class EnrollmentServerTest < Minitest::Test
     assert_match(/webrick message/, @log_output.string)
   end
 
+  def test_failed_tls_handshake_is_logged_on_one_line
+    RubyTAK::EnrollmentServer::LoggerIO.new(@logger) << "ERROR SSL_accept returned=1: unexpected eof\n\tserver.rb:301\n"
+
+    assert_match(/TLS handshake failed: .*unexpected eof\)$/, @log_output.string)
+    refute_match(/server.rb/, @log_output.string)
+  end
+
   def test_unknown_path_logs_request_and_responds_not_found
     with_enrollment_server do |_server, port|
       response = get(port, "/nonexistent")

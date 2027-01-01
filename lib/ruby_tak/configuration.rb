@@ -7,7 +7,7 @@ module RubyTAK
   class Configuration
     class ArgumentError < ::ArgumentError; end
 
-    attr_reader :cot_ssl_port, :cert_enrollment_port
+    attr_reader :cot_ssl_port, :cert_enrollment_port, :api_port
     attr_accessor :ca_crt, :ca_key, :server_crt, :server_key, :server_p12, :hostname
 
     def initialize(env = ENV.to_h)
@@ -19,6 +19,7 @@ module RubyTAK
       @hostname = Socket.gethostname
       self.cot_ssl_port = env.fetch("PORT", 8089)
       self.cert_enrollment_port = env.fetch("ENROLLMENT_PORT", 8446)
+      self.api_port = env.fetch("API_PORT", 8443)
     end
 
     def ca_crt_path
@@ -61,6 +62,13 @@ module RubyTAK
       raise ArgumentError, "cert_enrollment_port must be between 1 and 65535" unless (1..65_535).cover?(port)
 
       @cert_enrollment_port = port
+    end
+
+    def api_port=(value)
+      port = Integer(value)
+      raise ArgumentError, "api_port must be between 1 and 65535" unless (1..65_535).cover?(port)
+
+      @api_port = port
     end
 
     def certs_dir

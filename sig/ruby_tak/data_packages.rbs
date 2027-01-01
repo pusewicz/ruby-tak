@@ -1,0 +1,24 @@
+module RubyTAK
+  class DataPackages
+    type package = Hash[String, untyped]
+
+    HASH: Regexp
+    MIME_TYPE: Regexp
+
+    @directory: Pathname
+    @mutex: Thread::Mutex
+
+    def initialize: (?directory: Pathname) -> void
+    def add: (String content, submitter: String, groups: Array[String], **String? details) -> package
+    def find: (String? hash, groups: Array[String]) -> package?
+    def search: (groups: Array[String]) -> Array[package]
+    def change_tool: (String hash, String tool) -> package
+    def path: (String hash) -> Pathname
+
+    private
+
+    def read: (String? hash) -> package?
+    def save: (package package) -> package
+    def safe_name: (String? name) -> String
+  end
+end

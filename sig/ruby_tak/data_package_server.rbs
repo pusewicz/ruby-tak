@@ -1,0 +1,34 @@
+module RubyTAK
+  class DataPackageServer < HTTPSServer
+    MAX_UPLOAD_SIZE: Integer
+
+    @packages: DataPackages
+
+    def initialize: (?logger: ::Logger, ?packages: DataPackages) -> void
+
+    private
+
+    def port: () -> Integer
+    def options: () -> Hash[Symbol, untyped]
+    def mount: (WEBrick::HTTPServer server) -> void
+    def authenticate: (WEBrick::HTTPRequest req) -> String?
+    def upload_package: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def upload_file: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def query: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def content: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def metadata: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def search: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def version: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def version_config: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def unknown: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
+    def json: (WEBrick::HTTPResponse res, Hash[Symbol, untyped] object) -> void
+    def find: (String? hash, String username) -> DataPackages::package
+    def send_package: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, DataPackages::package package) -> void
+    def package_url: (WEBrick::HTTPRequest req, DataPackages::package package) -> String
+    def describe: (DataPackages::package package, Integer index) -> Hash[Symbol, untyped]
+    def store: (WEBrick::HTTPRequest req, String username) -> DataPackages::package
+    def params: (WEBrick::HTTPRequest req) -> Hash[String, String]
+    def read_upload: (WEBrick::HTTPRequest req) -> [String, String?, String?]
+    def read_body: (WEBrick::HTTPRequest req) -> String
+  end
+end

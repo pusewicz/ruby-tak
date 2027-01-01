@@ -12,6 +12,11 @@ module WEBrick
     def query_string: () -> String?
     def content_type: () -> String?
     def body: () -> String?
+            | () { (String) -> void } -> String?
+    def path_info: () -> String
+    def host: () -> String
+    def port: () -> Integer
+    def client_cert: () -> OpenSSL::X509::Certificate?
     def header: () -> Hash[String, untyped]
     def []: (String header_name) -> String?
   end
@@ -21,6 +26,7 @@ module WEBrick
     def status=: (Integer status) -> Integer
     def content_type=: (String type) -> String
     def body: () -> untyped
+    def []=: (String header_name, String value) -> String
     def body=: (untyped body) -> untyped
   end
 
@@ -31,5 +37,32 @@ module WEBrick
   end
 
   class Log < BasicLog
+  end
+
+  module HTTPStatus
+    class ClientError < StandardError
+      def code: () -> Integer
+    end
+    class BadRequest < ClientError
+    end
+    class Forbidden < ClientError
+    end
+    class NotFound < ClientError
+    end
+    class MethodNotAllowed < ClientError
+    end
+    class RequestEntityTooLarge < ClientError
+    end
+  end
+
+  module HTTPUtils
+    class FormData < String
+      def filename: () -> String?
+      def []: (String header_name) -> String?
+              | ...
+    end
+
+    def self.parse_query: (String? query) -> Hash[String, FormData]
+    def self.parse_form_data: (untyped io, String boundary) -> Hash[String, FormData]
   end
 end

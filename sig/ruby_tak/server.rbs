@@ -9,7 +9,7 @@ module RubyTAK
     @clients_mutex: Thread::Mutex
     @in_flight_count: Integer
     @in_flight_mutex: Thread::Mutex
-    @enrollment_server: EnrollmentServer
+    @https_servers: Hash[String, HTTPSServer]
     @server: TCPServer
     @ssl_context: OpenSSL::SSL::SSLContext?
 
@@ -17,12 +17,12 @@ module RubyTAK
 
     def self.start: () -> void
 
-    def initialize: (?logger: ::Logger, ?enrollment_server: EnrollmentServer) -> void
+    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?data_package_server: HTTPSServer) -> void
     def start: () -> void
 
     private
 
-    def start_enrollment_server: () -> Thread
+    def start_https_server: (String name, HTTPSServer server) -> Thread
     def shutdown: () -> void
     def start_connection_watchdog: () -> Thread
     def accept_connection: (untyped socket) -> void
