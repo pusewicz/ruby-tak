@@ -71,9 +71,16 @@ module RubyTAK
       Thread.start do
         loop do
           sleep 5
-          disconnect_idle_clients
+          check_clients
         end
       end
+    end
+
+    def check_clients
+      disconnect_idle_clients
+      apply_user_changes
+    rescue StandardError => e
+      logger.error("WATCHDOG: #{e.class} #{e.message}") # but try again next time
     end
 
     def disconnect_idle_clients(now = Time.now)
@@ -85,6 +92,21 @@ module RubyTAK
       idle.each do |client|
         logger.warn("TIMEOUT: #{client.uid}")
         handle_disconnect(client)
+      end
+    end
+
+    # `ruby_tak user` changes the file, and can't reach the running server
+    def apply_user_changes
+      users = Users.all
+      authenticated_clients.each do |client|
+        user = users[client.username]
+        if user.nil? || !Users.valid_credential?(user, client.credential)
+          logger.warn("REVOKED: #{client.uid} can't use the account #{client.username} any more")
+          handle_disconnect(client)
+        elsif client.access_groups != user["groups"]
+          logger.info("GROUPS: #{client.uid} is now in #{user["groups"].join(", ")}")
+          client.access_groups = user["groups"]
+        end
       end
     end
 
@@ -124,7 +146,8 @@ module RubyTAK
         end
 
         # VERIFY_PEER fails the handshake on a bad certificate, so one that is present is valid
-        handle_accept(ssl_socket, username: CertificateAuthority.username(ssl_socket.peer_cert))
+        certificate = ssl_socket.peer_cert
+        handle_accept(ssl_socket, username: CertificateAuthority.username(certificate), credential: certificate&.serial&.to_s)
       end
     end
 
@@ -142,6 +165,7 @@ module RubyTAK
 
           raise Error, "#{path} not found. Create it with: ruby_tak certificate ca && ruby_tak certificate server"
         end
+        ServerCertificate.problems.each { logger.warn("CERTIFICATE: #{it}") }
         context = OpenSSL::SSL::SSLContext.new
         context.cert = OpenSSL::X509::Certificate.new(File.read(config.server_crt_path))
         context.key = OpenSSL::PKey::RSA.new(File.read(config.server_key_path))
@@ -157,7 +181,7 @@ module RubyTAK
       end
     end
 
-    def handle_accept(socket, username: nil)
+    def handle_accept(socket, username: nil, credential: nil)
       if at_capacity?
         logger.warn("MAX_CONNECTIONS reached, rejecting connection")
         socket.close
@@ -170,7 +194,7 @@ module RubyTAK
         @clients.size
       end
       logger.debug("Client count: #{client_count}")
-      authenticated(client, username) if username
+      authenticated(client, username, credential: credential) if username
       start_writer(client)
       Thread.start(client) do |c|
         logger.debug("ACCEPT: #{c.uid}")
@@ -347,9 +371,9 @@ module RubyTAK
       Thread.start { handle_disconnect(client) }
     end
 
-    def authenticated(client, username, uid = nil)
+    def authenticated(client, username, uid = nil, credential: nil)
       offer_protobuf = RubyTAK.configuration.protobuf && !client.authenticated? # only once per connection
-      client.authenticate!(username: username, uid: uid, groups: Users.groups(username))
+      client.authenticate!(username: username, uid: uid, groups: Users.groups(username), credential: credential)
       deliver(client, Message.new(MessageBuilder.protocol_control("t-x-takp-v", "TakProtocolSupport", { version: 1 }))) if offer_protobuf
       peers_of(client).to_h { [it.uid, it] }.each_value do |peer|
         position = peer.position
@@ -378,9 +402,10 @@ module RubyTAK
 
       username, password, uid = message.cot.attributes.values_at(:username, :password, :uid)
 
+      credential = Users.password_credential(username)
       if Users.login?(username, password, client.remote_addr.to_s)
         logger.debug("AUTH: #{client.uid} -> #{username}@#{uid}")
-        authenticated(client, username, uid)
+        authenticated(client, username, uid, credential: credential)
       else
         logger.error("AUTH: #{client.uid} -> #{username} FAILED, incorrect username or password")
         handle_disconnect(client)

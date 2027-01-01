@@ -4,10 +4,13 @@ require "optparse"
 
 module RubyTAK
   class CLI
-    USER_USAGE = "Usage: ruby_tak user <add|password|groups|remove> USERNAME [GROUP...] | user list"
+    USER_USAGE = "Usage: ruby_tak user <add|password|groups|revoke|remove> USERNAME [GROUP...] | user list"
+    PACKAGE_USAGE = "Usage: ruby_tak package remove HASH | package list"
 
     def run(args = ARGV)
       options = {} #: Hash[Symbol, Integer]
+      hosts = [] #: Array[String]
+      force = false
 
       subcommands = {
         "server" => OptionParser.new do |opts|
@@ -23,9 +26,15 @@ module RubyTAK
         end,
         "certificate" => OptionParser.new do |opts|
           opts.banner = "Usage: ruby_tak certificate <ca|server> [options]"
+
+          opts.on("--force", "Replace the server certificate if there is one") { force = true }
+          opts.on("--host HOST", "Another name or address that clients use for the server (can be repeated)") { |host| hosts << host }
         end,
         "user" => OptionParser.new do |opts|
           opts.banner = USER_USAGE
+        end,
+        "package" => OptionParser.new do |opts|
+          opts.banner = PACKAGE_USAGE
         end
       }
 
@@ -64,7 +73,8 @@ module RubyTAK
         exit 1
       end
 
-      subcommands[command].order!(args)
+      # Options of this command may come after its argument
+      command == "certificate" ? subcommands[command].permute!(args) : subcommands[command].order!(args)
 
       case command
       when "server"
@@ -74,13 +84,17 @@ module RubyTAK
         RubyTAK::Server.start
       when "user"
         manage_users(*args)
+      when "package"
+        manage_packages(*args)
       when "certificate"
         cert_type = args.shift
         case cert_type
         when "ca"
+          raise Error, "--force and --host are for the server certificate. Replacing the CA cuts off every client." if force || hosts.any?
+
           generate_ca_certificate
         when "server"
-          generate_server_certificate
+          generate_server_certificate(hosts, force: force)
         else
           puts "Error: Unknown certificate type '#{cert_type}'"
           puts "Usage: ruby_tak certificate <ca|server>"
@@ -97,7 +111,7 @@ module RubyTAK
     def manage_users(action = nil, username = nil, *groups)
       return list_users if action == "list"
 
-      if username.nil? || !%w[add password groups remove].include?(action)
+      if username.nil? || !%w[add password groups revoke remove].include?(action)
         puts USER_USAGE
         exit 1
       end
@@ -106,9 +120,26 @@ module RubyTAK
       when "add" then Users.add(username, read_password, groups: groups)
       when "password" then Users.change_password(username, read_password)
       when "groups" then Users.change_groups(username, groups)
+      when "revoke" then Users.revoke_certificates(username)
       when "remove" then Users.remove(username)
       end
-      puts "Done. Groups and removals apply to connected clients when they reconnect."
+      puts "Done. A running server applies this within a few seconds."
+      puts "Anyone who knows the password can still get a new certificate. Change it if it was stored on a lost device." if action == "revoke"
+    end
+
+    def manage_packages(action = nil, hash = nil, *)
+      packages = DataPackages.new
+      case [action, hash]
+      in ["list", nil]
+        packages.all.each { puts it.values_at("hash", "size", "submitter", "submitted_at", "name").join("\t") }
+      in ["remove", String]
+        raise Error, "There is no package #{hash}" unless packages.remove(hash)
+
+        puts "Done."
+      else
+        puts PACKAGE_USAGE
+        exit 1
+      end
     end
 
     def list_users
@@ -173,9 +204,8 @@ module RubyTAK
       puts "  Certificate: #{ca_crt_path}"
     end
 
-    def generate_server_certificate
+    def generate_server_certificate(hosts, force:)
       require "openssl"
-      require "socket"
 
       config = RubyTAK.configuration
       ca_key_path = config.ca_key_path
@@ -190,14 +220,15 @@ module RubyTAK
         exit 1
       end
 
-      if server_key_path.exist? && server_crt_path.exist?
+      if server_key_path.exist? && server_crt_path.exist? && !force
         puts "Server certificate already exists at:"
         puts "  Key: #{server_key_path}"
         puts "  Certificate: #{server_crt_path}"
-        puts "\nSkipping generation. Delete existing files to regenerate."
+        puts "\nSkipping generation. Use --force to replace it."
         return
       end
 
+      san = ServerCertificate.subject_alt_name(hosts)
       puts "Generating server certificate..."
 
       # Load CA certificate and key
@@ -229,7 +260,7 @@ module RubyTAK
       server_cert.add_extension(ef.create_extension("subjectKeyIdentifier", "hash", false))
       server_cert.add_extension(ef.create_extension("authorityKeyIdentifier", "keyid:always", false))
       server_cert.add_extension(
-        ef.create_extension("subjectAltName", subject_alt_name(config), false)
+        ef.create_extension("subjectAltName", san, false)
       )
 
       # Sign certificate with CA
@@ -242,12 +273,8 @@ module RubyTAK
       puts "Server certificate generated successfully:"
       puts "  Key: #{server_key_path}"
       puts "  Certificate: #{server_crt_path}"
-    end
-
-    def subject_alt_name(config)
-      local_ips = Socket.ip_address_list.select(&:ipv4?).map(&:ip_address).uniq
-      entries = ["DNS:#{config.hostname}"] + local_ips.map { |ip| "IP:#{ip}" }
-      entries.join(",")
+      puts "  Valid for: #{san}"
+      puts "Restart the server if it is running."
     end
   end
 end

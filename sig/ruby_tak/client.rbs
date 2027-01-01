@@ -19,7 +19,6 @@ module RubyTAK
     @outbox: Thread::Queue
     @outbox_size: Integer
     @outbox_mutex: Thread::Mutex
-    @access_groups: Array[String]
     @protobuf: bool
     @authenticated: bool
     @identified: bool
@@ -35,10 +34,12 @@ module RubyTAK
     def initialize: (untyped socket) -> void
     def closed?: () -> bool
     def waiting_to_authenticate_since?: (Time time) -> bool
+    attr_reader credential: String?
+    attr_accessor access_groups: Array[String]
+
     def authenticated?: () -> bool
-    def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String]) -> void
+    def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String], ?credential: String?) -> void
     def readpartial: (Integer maxlen) -> String
-    attr_reader access_groups: Array[String]
     def shares_group?: (Client other) -> bool
     def deliver: (Message message) -> void
     def switch_to_protobuf: (Message response) -> void

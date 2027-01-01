@@ -7,7 +7,10 @@ module RubyTAK
   class Client
     class TooSlow < RubyTAK::Error; end
 
-    attr_reader :uid, :username, :access_groups, :remote_addr, :callsign, :group, :last_activity_at, :position
+    # What the client logged in with, see Users.valid_credential?
+    attr_reader :credential
+    attr_accessor :access_groups
+    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at, :position
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
     MAX_LOGIN_SIZE = 16 * 1024 # before authenticating
@@ -47,10 +50,11 @@ module RubyTAK
       @authenticated
     end
 
-    def authenticate!(username:, uid: nil, groups: [Users::DEFAULT_GROUP])
+    def authenticate!(username:, uid: nil, groups: [Users::DEFAULT_GROUP], credential: nil)
       @username = username
       @uid = uid if uid && !@identified
       @access_groups = groups
+      @credential = credential
       @authenticated = true
     end
 

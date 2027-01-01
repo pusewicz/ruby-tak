@@ -42,6 +42,20 @@ module RubyTAK
       end
     end
 
+    def revoke_certificates(username)
+      change(username) { { "certificates" => {} } }
+    end
+
+    # Identifies the password that a user has now
+    def password_credential(username)
+      all.dig(username, "hash")
+    end
+
+    # Whether what a client logged in with still works, given the user's entry
+    def valid_credential?(user, credential)
+      user["hash"] == credential || user["certificates"]&.key?(credential) || false
+    end
+
     def certificate?(username, serial)
       all.dig(username, "certificates")&.key?(serial.to_s) || false
     end
@@ -124,7 +138,8 @@ module RubyTAK
       groups.empty? ? [DEFAULT_GROUP] : groups.uniq
     end
 
-    module_function :authenticate?, :login?, :record_certificate, :certificate?, :exist?, :groups, :add, :change_password,
+    module_function :authenticate?, :login?, :record_certificate, :revoke_certificates, :password_credential,
+                    :valid_credential?, :certificate?, :exist?, :groups, :add, :change_password,
                     :change_groups, :remove, :all, :change, :edit, :credentials, :digest, :normalize
   end
 end

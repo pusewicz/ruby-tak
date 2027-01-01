@@ -10,6 +10,7 @@ target :lib do
     "base64",
     "digest",
     "forwardable",
+    "ipaddr",
     "json",
     "logger",
     "openssl",
