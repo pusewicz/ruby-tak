@@ -25,7 +25,7 @@ RuboCop::RakeTask.new
 # Stdlib signatures `sig/` depends on, plus the signature load paths. Shared by
 # `rbs validate` and the `rbs/test` runtime verification pass. Keep in sync with
 # the `library` list in Steepfile.
-RBS_LIBRARIES = %w[base64 digest forwardable json logger openssl optparse pathname securerandom socket time timeout].freeze
+RBS_LIBRARIES = %w[base64 digest forwardable ipaddr json logger openssl optparse pathname securerandom socket time timeout].freeze
 RBS_SIGNATURE_DIRS = %w[sig vendor/sig].freeze
 RBS_OPTS = [*RBS_LIBRARIES.map { |lib| "-r #{lib}" }, *RBS_SIGNATURE_DIRS.map { |dir| "-I #{dir}" }].join(" ").freeze
 

@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A web UI on port `8447` (`ADMIN_PORT`) to manage users and connected clients.
+- A web UI on port `8447` (`ADMIN_PORT`) to manage users, connected
+  clients and shared files.
   Only members of the group `admin` can sign in. If you already use a group with
   that name, its members become admins.
 - `ruby_tak server` creates the certificates if there are none, and shows a link
@@ -30,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Users can be assigned to groups (`ruby_tak user groups USERNAME [GROUP...]`)
   and only exchange events with users they share a group with. Everyone is in
   the same group by default.
+- `ruby_tak user revoke USERNAME` invalidates the certificates of a lost device.
+- `ruby_tak certificate server --force` replaces the server certificate, and
+  `--host` adds names or addresses to it. The server warns at startup when the
+  certificate needs replacing.
+- `ruby_tak package list` and `ruby_tak package remove HASH`. Shared files can take
+  up 5 GB in total (`STORAGE_LIMIT_MB`).
 - RBS type signatures for `lib/` (`sig/`), checked with Steep and verified
   against the test suite at runtime with `rbs/test`. `./bin/rake` now fails on
   an undeclared method, a signature mismatch, or a signature that disagrees
@@ -59,6 +66,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CoT port now requires authentication. Clients need a certificate signed by
   the RubyTAK CA (issued by enrollment) or a successful `<auth>` message before
   they can send or receive events. Previously any TLS client could do both.
+
+### Changed
+
+- A running server applies changes made with `ruby_tak user` within a few seconds,
+  instead of when a client reconnects. Changing a password disconnects clients
+  that logged in with the old one.
 
 ### Fixed
 

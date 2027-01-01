@@ -24,7 +24,6 @@ module RubyTAK
 
     attr_reader uid: String?
     attr_reader username: String?
-    attr_reader access_groups: Array[String]
     attr_reader remote_addr: String?
     attr_reader callsign: String?
     attr_reader group: String?
@@ -35,8 +34,11 @@ module RubyTAK
     def initialize: (untyped socket) -> void
     def closed?: () -> bool
     def waiting_to_authenticate_since?: (Time time) -> bool
+    attr_reader credential: String?
+    attr_accessor access_groups: Array[String]
+
     def authenticated?: () -> bool
-    def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String]) -> void
+    def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String], ?credential: String?) -> void
     def readpartial: (Integer maxlen) -> String
     def shares_group?: (Client other) -> bool
     def deliver: (Message message) -> void

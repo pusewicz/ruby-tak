@@ -24,6 +24,15 @@ class AdminServerTest < Minitest::Test
     def disconnect(clients)
       @clients -= clients
     end
+
+    # What the real one does is tested in ServerTest
+    def apply_user_changes
+      @applied = applied + 1
+    end
+
+    def applied
+      @applied || 0
+    end
   end
 
   def setup
@@ -155,26 +164,21 @@ class AdminServerTest < Minitest::Test
     end
   end
 
-  def test_changing_groups_reconnects_the_clients_of_the_user
+  def test_changing_groups_applies_at_once
     with_signed_in_admin do
-      %w[alice bob].each { @tak.connect(it) }
-      post("/api/users/groups", username: "bob", groups: RubyTAK::Users.groups("bob"))
-
-      assert_equal 2, @tak.clients.size
       post("/api/users/groups", username: "bob", groups: %w[Red], admin: true)
 
-      assert_equal %w[alice], @tak.clients.map(&:username)
       assert_equal %w[Red admin], RubyTAK::Users.groups("bob")
+      assert_equal 1, @tak.applied
     end
   end
 
-  def test_remove_user_disconnects_their_clients
+  def test_remove_user_applies_at_once
     with_signed_in_admin do
-      %w[alice bob].each { @tak.connect(it) }
       post("/api/users/remove", username: "bob")
 
       refute RubyTAK::Users.exist?("bob")
-      assert_equal %w[alice], @tak.clients.map(&:username)
+      assert_equal 1, @tak.applied
     end
   end
 
@@ -210,7 +214,29 @@ class AdminServerTest < Minitest::Test
     end
   end
 
-  def test_files
+  def test_revoking_certificates
+    with_signed_in_admin do
+      RubyTAK::Users.record_certificate("bob", 42, Time.now + 60)
+
+      assert_equal([0, 1], get("/api/state")["users"].map { it["devices"] })
+      post("/api/users/revoke", username: "bob")
+
+      refute RubyTAK::Users.certificate?("bob", 42)
+      assert_equal 1, @tak.applied
+    end
+  end
+
+  def test_shared_files_are_listed_and_can_be_removed
+    with_signed_in_admin do
+      hash = @packages.add("data", submitter: "bob", groups: %w[Red], name: "a.zip")["hash"]
+
+      assert_equal([["a.zip", "bob", 4, false]], get("/api/state")["files"].map { it.values_at("name", "submitter", "size", "private") })
+      assert_empty post("/api/files/remove", hash: hash)["files"]
+      assert_match(/already removed/, post("/api/files/remove", hash: hash)["error"])
+    end
+  end
+
+  def test_static_files
     with_server do
       RubyTAK::AdminServer::FILES.each do |path, (_, type)|
         response = request(Net::HTTP::Get.new(path))
@@ -291,7 +317,8 @@ class AdminServerTest < Minitest::Test
   end
 
   def run_server
-    @server = RubyTAK::AdminServer.new(server: @tak, logger: Logger.new(@log))
+    @packages = RubyTAK::DataPackages.new(directory: RubyTAK.configuration.certs_dir.join("packages").tap(&:mkpath))
+    @server = RubyTAK::AdminServer.new(server: @tak, logger: Logger.new(@log), packages: @packages)
     thread = Thread.new { @server.start }
     sleep 0.01 until (webrick = @server.instance_variable_get(:@server)) && webrick.status == :Running
     @port = webrick.listeners.first.addr[1]

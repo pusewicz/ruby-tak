@@ -13,6 +13,9 @@ module RubyTAK
     def self?.authenticate?: (String? username, String? password) -> bool
     def self?.login?: (String? username, String? password, String address) -> bool
     def self?.record_certificate: (String username, Integer | OpenSSL::BN serial, Time expires_at) -> void
+    def self?.revoke_certificates: (String? username) -> void
+    def self?.password_credential: (String? username) -> String?
+    def self?.valid_credential?: (Hash[String, untyped] user, String? credential) -> bool
     def self?.certificate?: (String username, Integer | OpenSSL::BN serial) -> bool
     def self?.exist?: (String? username) -> bool
     def self?.groups: (String? username) -> Array[String]

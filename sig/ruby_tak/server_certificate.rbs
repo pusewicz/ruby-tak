@@ -1,0 +1,13 @@
+module RubyTAK
+  module ServerCertificate
+    HOST: Regexp
+    RENEW_BEFORE: Integer
+    RENEW: String
+
+    def self?.subject_alt_name: (?Array[String] hosts) -> String
+    def self?.problems: (?Time now) -> Array[String]
+    def self?.addresses: () -> Array[String]
+    def self?.covered_addresses: (OpenSSL::X509::Certificate certificate) -> Array[String]
+    def self?.ip?: (String host) -> bool
+  end
+end

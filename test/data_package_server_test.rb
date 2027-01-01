@@ -147,6 +147,18 @@ class DataPackageServerTest < Minitest::Test
     end
   end
 
+  def test_rejects_uploads_when_there_is_no_space_left
+    with_server do
+      RubyTAK.configuration.stub(:storage_limit, CONTENT.bytesize) do
+        assert_equal "200", upload.code
+        assert_equal "200", upload.code
+        assert_equal "507", request(Net::HTTP::Post, "/Marti/sync/upload", body: "x").code
+      end
+
+      assert_equal 1, search["resultCount"]
+    end
+  end
+
   def test_hash_cannot_be_used_to_reach_other_files
     with_server do
       assert_equal "404", request(Net::HTTP::Get, "/Marti/sync/content?hash=../../users").code

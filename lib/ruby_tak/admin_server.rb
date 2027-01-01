@@ -29,8 +29,10 @@ module RubyTAK
       "/api/users/add" => :add_user,
       "/api/users/password" => :change_password,
       "/api/users/groups" => :change_groups,
+      "/api/users/revoke" => :revoke_certificates,
       "/api/users/remove" => :remove_user,
-      "/api/clients/disconnect" => :disconnect_client
+      "/api/clients/disconnect" => :disconnect_client,
+      "/api/files/remove" => :remove_file
     }.freeze
     HEADERS = {
       "Content-Security-Policy" => "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " \
@@ -44,10 +46,11 @@ module RubyTAK
     MIN_PASSWORD_LENGTH = 8
     MAX_TEXT_LENGTH = 100
 
-    # The server is asked for the connected clients
-    def initialize(server:, logger: RubyTAK.logger)
+    # The server knows the connected clients
+    def initialize(server:, logger: RubyTAK.logger, packages: DataPackages.new)
       super(logger: logger)
       @tak_server = server
+      @packages = packages
       @started_at = Time.now
       @setup_code = SecureRandom.hex(16)
       @sessions = {} #: Hash[String, Session]
@@ -145,6 +148,7 @@ module RubyTAK
       username = text(params, "username")
       Users.change_password(username, new_password(params))
       logger.info("ADMIN: #{admin} changed the password of #{username}")
+      @tak_server.apply_user_changes
       start_session(res, admin) if username == admin # the old password's sessions just ended
     end
 
@@ -155,7 +159,14 @@ module RubyTAK
 
       Users.change_groups(username, groups(params))
       logger.info("ADMIN: #{admin} changed the groups of #{username}")
-      disconnect { it.username == username }
+      @tak_server.apply_user_changes
+    end
+
+    def revoke_certificates(_req, _res, params, admin)
+      username = text(params, "username")
+      Users.revoke_certificates(username)
+      logger.info("ADMIN: #{admin} revoked the certificates of #{username}")
+      @tak_server.apply_user_changes
     end
 
     def remove_user(_req, _res, params, admin)
@@ -164,16 +175,19 @@ module RubyTAK
 
       Users.remove(username)
       logger.info("ADMIN: #{admin} removed the user #{username}")
-      disconnect { it.username == username }
+      @tak_server.apply_user_changes
     end
 
     def disconnect_client(_req, _res, params, admin)
       logger.info("ADMIN: #{admin} disconnected a client")
-      disconnect { it.object_id.to_s == text(params, "id") }
+      @tak_server.disconnect(@tak_server.clients.select { it.object_id.to_s == text(params, "id") })
     end
 
-    def disconnect(&)
-      @tak_server.disconnect(@tak_server.clients.select(&))
+    def remove_file(_req, _res, params, admin)
+      hash = text(params, "hash")
+      raise Invalid, "This file was already removed" unless @packages.remove(hash)
+
+      logger.info("ADMIN: #{admin} removed the file #{hash}")
     end
 
     def setup?
@@ -254,7 +268,8 @@ module RubyTAK
       public_state.merge(
         server: describe_server,
         clients: @tak_server.clients.select(&:authenticated?).map { describe_client(it) },
-        users: Users.all.map { |name, user| describe_user(name, user) }
+        users: Users.all.map { |name, user| describe_user(name, user) },
+        files: @packages.all.reverse.map { |package| describe_file(package) }
       )
     end
 
@@ -265,6 +280,7 @@ module RubyTAK
         started_at: @started_at.utc.iso8601,
         addresses: addresses + [config.hostname],
         ports: { streaming: config.cot_ssl_port, enrollment: config.cert_enrollment_port, files: config.api_port, admin: config.admin_port },
+        storage_limit: config.storage_limit,
         certificates: { ca: expiry(config.ca_crt_path), server: expiry(config.server_crt_path) }
       }
     end
@@ -293,6 +309,17 @@ module RubyTAK
         groups: user["groups"] - [Users::ADMIN_GROUP],
         admin: user["groups"].include?(Users::ADMIN_GROUP),
         devices: (user["certificates"] || {}).count { |_, expires_at| expires_at > Time.now.to_i }
+      }
+    end
+
+    def describe_file(package)
+      {
+        hash: package["hash"],
+        name: package["name"],
+        size: package["size"],
+        submitter: package["submitter"],
+        submitted_at: package["submitted_at"],
+        private: package["tool"] == "private"
       }
     end
 

@@ -7,7 +7,7 @@ module RubyTAK
   class Configuration
     class ArgumentError < ::ArgumentError; end
 
-    attr_reader :cot_ssl_port, :cert_enrollment_port, :api_port, :admin_port
+    attr_reader :storage_limit, :cot_ssl_port, :cert_enrollment_port, :api_port, :admin_port
     attr_accessor :ca_crt, :ca_key, :server_crt, :server_key, :server_p12, :hostname, :protobuf
 
     def initialize(env = ENV.to_h)
@@ -18,6 +18,7 @@ module RubyTAK
       @server_p12 = "#{subdirectory}-server.p12"
       @hostname = Socket.gethostname
       @protobuf = env["TAK_PROTOBUF"] == "1"
+      self.storage_limit_mb = env.fetch("STORAGE_LIMIT_MB", 5120)
       self.cot_ssl_port = env.fetch("PORT", 8089)
       self.cert_enrollment_port = env.fetch("ENROLLMENT_PORT", 8446)
       self.api_port = env.fetch("API_PORT", 8443)
@@ -66,6 +67,14 @@ module RubyTAK
 
     def admin_port=(value)
       @admin_port = parse_port("admin_port", value)
+    end
+
+    # For all shared files together
+    def storage_limit_mb=(value)
+      megabytes = Integer(value, exception: false)
+      raise ArgumentError, "storage_limit_mb must be a positive number" unless megabytes&.positive?
+
+      @storage_limit = megabytes * 1024 * 1024
     end
 
     def certs_dir

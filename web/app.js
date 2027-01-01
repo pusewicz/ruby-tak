@@ -19,7 +19,7 @@ const TEAMS = {
   White: "#ffffff", Yellow: "#ffeb3b", Orange: "#ff8000", Magenta: "#ff00ff", Red: "#f02020", Maroon: "#7f0000", Purple: "#7f007f",
   "Dark Blue": "#00007f", Blue: "#2040ff", Cyan: "#00e5ff", Teal: "#007f7f", Green: "#00d000", "Dark Green": "#007f00", Brown: "#a0714f",
 };
-const PAGES = { connected: connectedPage, users: usersPage, server: serverPage };
+const PAGES = { connected: connectedPage, users: usersPage, files: filesPage, server: serverPage };
 
 const app = document.getElementById("app");
 let state = null;
@@ -291,6 +291,15 @@ function userDialog(user) {
       dialog.close();
     };
 
+    const revoke = user?.devices > 0 && h("div", { class: "field" }, h("strong", {}, `${user.devices} ${user.devices === 1 ? "device" : "devices"} enrolled`), h("div", {}, h("button", {
+      type: "button",
+      onclick: () => {
+        dialog.close();
+        confirmDialog(`Revoke the certificates of ${user.name}?`, "All their devices are disconnected and have to enroll again. Anyone who knows the password can do that, so if a device was lost, change the password too.", "Revoke certificates",
+          async () => { await change("/api/users/revoke", { username: user.name }); toast(`The certificates of ${user.name} were revoked`); });
+      },
+    }, "Revoke certificates")));
+
     const remove = user && !self && h("button", {
       type: "button", class: "quiet danger start",
       onclick: () => {
@@ -305,9 +314,35 @@ function userDialog(user) {
       h("fieldset", {}, h("legend", {}, "Groups"), h("div", { class: "checks" }, boxes.map(({ group, box }) => h("label", { class: "check" }, box, groupName(group))))),
       extra.element,
       h("div", {}, h("label", { class: "check" }, admin, "Can manage this server"), self && h("p", { class: "muted small" }, "You can't take away your own access.")),
-      user && h("p", { class: "muted small" }, "If you change their groups, their devices reconnect."),
+      revoke,
     ].filter(Boolean), [remove, cancel]);
   });
+}
+
+function size(bytes) {
+  const units = ["bytes", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit++; }
+  return `${unit > 0 && bytes < 10 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
+}
+
+function filesPage() {
+  const files = state.files;
+  // The same file counts once, no matter how many people shared it
+  const used = [...new Map(files.map((file) => [file.hash, file.size])).values()].reduce((sum, bytes) => sum + bytes, 0);
+  const intro = [h("h1", {}, "Files"), h("p", { class: "muted" }, `${size(used)} of ${size(state.server.storage_limit)} used.`)];
+  if (files.length === 0) {
+    return [...intro, h("div", { class: "panel empty" }, h("h2", {}, "No shared files"), h("p", { class: "muted" }, "Files and data packages that people share from their TAK apps show up here."))];
+  }
+  return [...intro, table(["Name", "Shared by", "Shared with", "Size", "Shared", ""], files.map((file) => [
+    h("strong", {}, file.name), file.submitter, file.private ? "People they sent it to" : "Their groups",
+    h("span", { class: "nowrap" }, size(file.size)), h("span", { class: "nowrap" }, time(file.submitted_at)),
+    h("button", {
+      class: "quiet danger", id: `remove-${file.hash}-${file.submitter}`, "aria-label": `Remove ${file.name}`,
+      onclick: () => confirmDialog(`Remove ${file.name}?`, "Nobody can download it any more, including from missions. This can't be undone.", "Remove file",
+        async () => { await change("/api/files/remove", { hash: file.hash }); toast(`${file.name} was removed`); }),
+    }, "Remove"),
+  ]))];
 }
 
 function serverPage() {
@@ -339,7 +374,7 @@ function shell() {
     h("header", { class: "top" },
       h("div", { class: "band camo" }, h("div", { class: "wrap row" }, h("div", { class: "tape" }, "RUBYTAK"),
         h("div", { class: "account" }, h("span", {}, state.username), h("button", { class: "quiet", id: "sign-out", onclick: () => signOut() }, "Sign out")))),
-      h("div", { class: "wrap" }, h("nav", { "aria-label": "Main" }, link("connected", "Connected", state.clients.length), link("users", "Users", state.users.length), link("server", "Server")))),
+      h("div", { class: "wrap" }, h("nav", { "aria-label": "Main" }, link("connected", "Connected", state.clients.length), link("users", "Users", state.users.length), link("files", "Files", new Set(state.files.map((file) => file.hash)).size), link("server", "Server")))),
     h("main", { class: "wrap stack" }, offline && h("p", { class: "notice error" }, "Can't reach the server. What you see may be out of date. Trying again…"), expiryNotice(), PAGES[page]()));
 }
 
