@@ -68,10 +68,27 @@ class CertificateAuthorityTest < Minitest::Test
 
   def test_username_is_nil_without_a_certificate_or_an_account
     with_ca do |ca, _ca_cert|
+      RubyTAK::Users.add("removed", "pw")
       signed = ca.sign_client_csr(build_csr("x").to_pem, username: "removed")
+
+      assert_equal "removed", RubyTAK::CertificateAuthority.username(signed)
+      RubyTAK::Users.remove("removed")
 
       assert_nil RubyTAK::CertificateAuthority.username(signed)
       assert_nil RubyTAK::CertificateAuthority.username(nil)
+    end
+  end
+
+  def test_username_ignores_certificates_from_before_an_account_was_added
+    with_ca do |ca, _ca_cert|
+      RubyTAK::Users.add("again", "pw")
+      signed = ca.sign_client_csr(build_csr("x").to_pem, username: "again")
+      RubyTAK::Users.remove("again")
+      RubyTAK::Users.add("again", "pw")
+
+      assert_nil RubyTAK::CertificateAuthority.username(signed)
+    ensure
+      RubyTAK::Users.remove("again")
     end
   end
 

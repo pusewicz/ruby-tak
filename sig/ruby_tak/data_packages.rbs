@@ -10,15 +10,16 @@ module RubyTAK
 
     def initialize: (?directory: Pathname) -> void
     def add: (String content, submitter: String, groups: Array[String], **String? details) -> package
-    def find: (String? hash, groups: Array[String]) -> package?
-    def search: (groups: Array[String]) -> Array[package]
-    def change_tool: (String hash, String tool) -> package
+    def find: (String? hash, String username, Array[String] groups) -> package?
+    def search: (String username, Array[String] groups) -> Array[package]
+    def change_tool: (String hash, String username, String tool) -> void
     def path: (String hash) -> Pathname
 
     private
 
-    def read: (String? hash) -> package?
-    def save: (package package) -> package
+    def read: (String? hash) -> Hash[String, package]
+    def save: (String hash, Hash[String, package] packages) -> void
+    def utf8: (String? text) -> String
     def safe_name: (String? name) -> String
   end
 end

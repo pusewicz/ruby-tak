@@ -12,6 +12,7 @@ module RubyTAK
 
     DEFAULT_GROUP = "__ANON__" # the name TAK Server uses for its default group
     USERNAME = /\A[\w.@-]{1,64}\z/ # also a certificate CN, which allows 64 characters
+    LOGINS = Logins.new
     PBKDF2_ITERATIONS = 210_000 # recommended by OWASP for SHA-512
     # Compared for unknown usernames, so that they take as long as known ones
     NO_USER = { "salt" => "00" * 16, "hash" => "00" * 32 }.freeze
@@ -25,6 +26,26 @@ module RubyTAK
       matches && !user.nil?
     end
 
+    # Like authenticate?, for requests from the network
+    def login?(username, password, address)
+      return false if username.nil? || password.nil?
+
+      LOGINS.check(address, username, password, all.dig(username, "hash")) { authenticate?(username, password) }
+    end
+
+    # Certificates only count while the account they were issued to exists. One with
+    # the same name that is added later doesn't inherit them.
+    def record_certificate(username, serial, expires_at)
+      change(username) do |user|
+        certificates = (user["certificates"] || {}).merge(serial.to_s => expires_at.to_i) #: Hash[String, Integer]
+        { "certificates" => certificates.select { |_, expiry| expiry > Time.now.to_i } }
+      end
+    end
+
+    def certificate?(username, serial)
+      all.dig(username, "certificates")&.key?(serial.to_s) || false
+    end
+
     def exist?(username)
       all.key?(username)
     end
@@ -35,22 +56,30 @@ module RubyTAK
 
     def add(username, password, groups: [])
       raise InvalidUser, "Username must be 1 to 64 letters, digits or _ . @ -" unless USERNAME.match?(username.to_s)
-      raise InvalidUser, "User '#{username}' already exists" if exist?(username)
 
-      save(all.merge(username.to_s => { **credentials(password), "groups" => normalize(groups) }))
+      user = { **credentials(password), "groups" => normalize(groups) }
+      edit do |users|
+        raise InvalidUser, "User '#{username}' already exists" if users.key?(username)
+
+        users.merge(username.to_s => user)
+      end
     end
 
     def change_password(username, password)
-      update(username, credentials(password))
+      changes = credentials(password)
+      change(username) { changes }
     end
 
     def change_groups(username, groups)
-      update(username, { "groups" => normalize(groups) })
+      change(username) { { "groups" => normalize(groups) } }
     end
 
     def remove(username)
-      fetch(username)
-      save(all.except(username))
+      edit do |users|
+        raise InvalidUser, "User '#{username}' does not exist" unless users.key?(username)
+
+        users.except(username)
+      end
     end
 
     def all
@@ -60,12 +89,22 @@ module RubyTAK
       raise InvalidUser, "#{path} is not valid: #{e.message}"
     end
 
-    def fetch(username)
-      all.fetch(username) { raise InvalidUser, "User '#{username}' does not exist" }
+    # Merges the changes that the block returns into a user
+    def change(username)
+      edit do |users|
+        user = users.fetch(username.to_s) { raise InvalidUser, "User '#{username}' does not exist" }
+        users.merge(username.to_s => user.merge(yield(user)))
+      end
     end
 
-    def update(username, changes)
-      save(all.merge(username.to_s => fetch(username).merge(changes)))
+    # Saves the users that the block returns. The lock keeps the server and
+    # `ruby_tak user` from undoing each other's changes.
+    def edit
+      path = RubyTAK.configuration.users_path
+      File.open("#{path}.lock", File::RDWR | File::CREAT, 0o600) do |lock|
+        lock.flock(File::LOCK_EX)
+        SecureFile.write(path, JSON.pretty_generate(yield(all)))
+      end
     end
 
     def credentials(password)
@@ -85,11 +124,7 @@ module RubyTAK
       groups.empty? ? [DEFAULT_GROUP] : groups.uniq
     end
 
-    def save(users)
-      SecureFile.write(RubyTAK.configuration.users_path, JSON.pretty_generate(users))
-    end
-
-    module_function :authenticate?, :exist?, :groups, :add, :change_password, :change_groups, :remove, :all,
-                    :fetch, :update, :credentials, :digest, :normalize, :save
+    module_function :authenticate?, :login?, :record_certificate, :certificate?, :exist?, :groups, :add, :change_password,
+                    :change_groups, :remove, :all, :change, :edit, :credentials, :digest, :normalize
   end
 end

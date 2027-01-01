@@ -23,3 +23,11 @@ require "debug"
 
 Minitest.after_run { FileUtils.remove_entry(TEST_HOME) }
 RubyTAK::Users.add("rubytak", "password")
+
+# Every test connects from the same address, so failed logins must not add up
+Minitest::Test.prepend(Module.new do
+  def before_setup
+    RubyTAK::Users::LOGINS.instance_variable_get(:@failures).clear
+    super
+  end
+end)

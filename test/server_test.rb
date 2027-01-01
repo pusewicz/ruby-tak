@@ -902,11 +902,86 @@ class ServerTest < Minitest::Test
 
   def test_client_certificate_of_a_removed_user_does_not_authenticate
     with_tls_server do |_server, port|
+      RubyTAK::Users.add("removed", "pw")
       cert, key = client_certificate("removed")
+      RubyTAK::Users.remove("removed")
       socket = connect(port, cert: cert, key: key)
 
       assert_raises(EOFError) { ping(socket) }
     end
+  end
+
+  def server_clients(server)
+    server.instance_variable_get(:@clients_mutex).synchronize { server.instance_variable_get(:@clients).to_a }
+  end
+
+  def with_user(name)
+    RubyTAK::Users.add(name, "pw")
+    yield
+  ensure
+    RubyTAK::Users.remove(name)
+  end
+
+  def test_nothing_after_a_rejected_message_is_processed
+    with_tls_server do |_server, port|
+      peer = connect_as(port, "PEER")
+      intruder = connect(port)
+      intruder.write('<auth><cot username="rubytak" password="wrong"/></auth>' \
+                     '<auth><cot username="rubytak" password="password" uid="GHOST"/></auth>' \
+                     '<event uid="GHOST" type="a-f-G"><detail/></event>')
+
+      assert_raises(EOFError) { Timeout.timeout(5) { intruder.readpartial(4096) } }
+      refute_includes ping(peer), "GHOST"
+    end
+  end
+
+  def test_another_user_cannot_take_over_direct_messages_by_copying_a_uid
+    with_tls_server do |_server, port|
+      with_user("mallory") do
+        recipient = connect_as(port, "R")
+        connect(port).then do |copycat|
+          copycat.write('<auth><cot username="mallory" password="pw" uid="R"/></auth>')
+          ping(copycat)
+        end
+        sender = connect_as(port, "S")
+        sender.write('<event uid="DM" type="b-t-f"><detail><marti><dest uid="R"/></marti></detail></event>')
+
+        assert_includes read_until(recipient, 'uid="DM"'), 'uid="DM"'
+      end
+    end
+  end
+
+  def test_idle_clients_are_disconnected_even_with_a_uid_that_is_not_valid_xml
+    with_tls_server do |server, port|
+      connect_as(port, "PEER")
+      odd = connect_as(port, "x&#1;y")
+      odd.write('<event uid="x&#1;y" type="a-f-G"><point lat="1" lon="1"/><detail/></event>')
+      ping(odd)
+      server.send(:disconnect_idle_clients, Time.now + RubyTAK::Server::CONNECTION_TIMEOUT + 1)
+
+      assert_empty server_clients(server)
+    end
+  end
+
+  def test_clients_that_do_not_authenticate_in_time_are_disconnected
+    with_tls_server do |server, port|
+      peer = connect_as(port, "PEER")
+      silent = connect(port)
+      sleep 0.1
+      server.send(:disconnect_idle_clients, Time.now + RubyTAK::Server::LOGIN_TIMEOUT + 1)
+
+      assert_raises(EOFError) { Timeout.timeout(5) { silent.readpartial(4096) } }
+      assert_includes ping(peer), "takPong"
+    end
+  end
+
+  def test_passwords_are_not_logged
+    log_output = StringIO.new
+    @logger = Logger.new(log_output)
+    with_tls_server { |_server, port| connect_as(port, "A") }
+
+    assert_includes log_output.string, "password=[REDACTED]"
+    refute_includes log_output.string, 'password="password"'
   end
 
   def test_start_warns_when_there_are_no_users

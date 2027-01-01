@@ -46,11 +46,40 @@ class ClientTest < Minitest::Test
 
   def test_extract_messages_raises_on_buffer_overflow
     client = create_client
+    client.authenticate!(username: "rubytak", uid: "A", groups: [])
     huge_data = "a" * (RubyTAK::Client::MAX_BUFFER_SIZE + 1)
 
     error = assert_raises(RuntimeError) { client.extract_messages(huge_data) }
 
     assert_match(/Buffer overflow/, error.message)
+  end
+
+  def test_clients_get_a_small_buffer_until_they_authenticate
+    client = create_client
+    data = "a" * (RubyTAK::Client::MAX_LOGIN_SIZE + 1)
+
+    assert_raises(RuntimeError) { client.extract_messages(data) }
+    client.authenticate!(username: "rubytak", uid: "A", groups: [])
+
+    assert_empty client.extract_messages(data)
+  end
+
+  def test_extract_messages_finds_an_end_tag_split_at_any_point
+    message = "<event></event>"
+    (1...message.bytesize).each do |split|
+      client = create_client
+      messages = client.extract_messages("<event/>#{message[0...split]}") + client.extract_messages(message[split..])
+
+      assert_equal ["<event/>#{message}"], messages
+    end
+  end
+
+  def test_huge_positions_are_not_kept_for_others
+    client = create_client
+    client.authenticate!(username: "rubytak", uid: "A", groups: [])
+    client.track(RubyTAK::Message.new(%(<event uid="A" type="a-f-G"><detail>#{"x" * RubyTAK::Client::MAX_POSITION_SIZE}</detail></event>)))
+
+    assert_nil client.position
   end
 
   def ident(uid, callsign)

@@ -10,7 +10,10 @@ module RubyTAK
     attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at, :position
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
-    MAX_OUTBOX_SIZE = 4 * 1024 * 1024 # 4MB
+    MAX_LOGIN_SIZE = 16 * 1024 # before authenticating
+    MAX_OUTBOX_SIZE = 32 * 1024 * 1024 # 32MB
+    MAX_POSITION_SIZE = 64 * 1024
+    MESSAGE_END = %r{</(?:event|auth)>}n
     WRITE_TIMEOUT = 5 # seconds
 
     def initialize(socket)
@@ -19,7 +22,10 @@ module RubyTAK
       @remote_addr = socket.peeraddr.last
       @uid = "__ANONYMOUS-#{SecureRandom.hex(6)}-#{@remote_addr}"
       @last_activity_at = Time.now
+      @connected_at = Time.now
       @buffer = "".b
+      @scanned = 0
+      @closed = false
       @outbox = Queue.new
       @outbox_size = 0
       @outbox_mutex = Mutex.new
@@ -27,6 +33,14 @@ module RubyTAK
       @identified = false
       @protobuf = false
       @access_groups = [] #: Array[String]
+    end
+
+    def closed?
+      @closed
+    end
+
+    def waiting_to_authenticate_since?(time)
+      !@authenticated && @connected_at < time
     end
 
     def authenticated?
@@ -77,6 +91,7 @@ module RubyTAK
     end
 
     def close
+      @closed = true
       @outbox_mutex.synchronize do
         @outbox.clear
         @outbox.close
@@ -102,12 +117,12 @@ module RubyTAK
 
     # Remembers where the client is, to show it to clients that connect later
     def track(event)
-      @position = event if event.position? && event.attributes[:uid] == @uid
+      @position = event if event.position? && event.attributes[:uid] == @uid && event.bytesize <= MAX_POSITION_SIZE
     end
 
     def extract_messages(data)
       @buffer << data
-      if @buffer.bytesize > MAX_BUFFER_SIZE
+      if @buffer.bytesize > (@authenticated ? MAX_BUFFER_SIZE : MAX_LOGIN_SIZE)
         bytesize = @buffer.bytesize
         @buffer.clear
         raise "Buffer overflow: #{bytesize} bytes"
@@ -117,12 +132,14 @@ module RubyTAK
 
       messages = [] #: Array[String]
 
-      # Extract complete messages (ending with </event> or </auth>)
-      while (match = @buffer.match(%r{(.*?</(?:event|auth)>)}m))
+      while (match = MESSAGE_END.match(@buffer, @scanned))
         # Sockets return binary strings, which never equal UTF-8 ones with non-ASCII characters
-        messages << match[1].to_s.force_encoding(Encoding::UTF_8)
-        @buffer = match.post_match
+        size = match.end(0) #: Integer
+        messages << @buffer.slice!(0, size).to_s.force_encoding(Encoding::UTF_8)
+        @scanned = 0
       end
+      # Next time, only look at what is new and the start of an end tag before it
+      @scanned = [@buffer.bytesize - "</event".bytesize, 0].max
 
       messages
     end

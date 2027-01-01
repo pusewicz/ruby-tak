@@ -26,6 +26,8 @@ module RubyTAK
     def self?.decode_detail: (fields detail) -> String
     def self?.decode_typed: (fields message, typed attributes) -> Array[Array[untyped]]
     def self?.attributes_xml: (Array[Array[untyped]] attributes) -> String
+    def self?.milliseconds: (String time) -> Integer
+    def self?.utf8: (String text) -> String
     def self?.varint: (Integer value) -> String
     def self?.field: (Integer number, String | Integer | Float value) -> String
     def self?.fields: (untyped bytes) -> fields

@@ -20,8 +20,10 @@ There is no default account. `ruby_tak user add USERNAME` asks for a password
 and stores a hash of it in `~/.config/ruby_tak/users.json`. The other commands
 are `user password`, `user groups`, `user remove` and `user list`.
 
-Removing a user also stops their client certificates from working. Changing a
-password does not: certificates issued earlier stay valid until they expire.
+Removing a user also stops their client certificates from working, even if you
+add the same name again. Changing a password does not: certificates issued
+earlier stay valid until they expire. After 10 failed logins within a minute, an
+address has to wait before it can log in.
 
 Users only see and message people they share a group with. Everyone starts in
 the same one. To separate them, run for example `ruby_tak user groups alice Red`,
@@ -37,7 +39,8 @@ to the team color users pick in their app.
 | `8443` | `API_PORT`           | Sharing data packages and files |
 
 Shared files can be up to 50 MB. They are kept in
-`~/.local/share/ruby_tak/data_packages/` until you delete them.
+`~/.local/share/ruby_tak/data_packages/` until you delete them
+(each has a `.json` file next to it).
 
 ## Trusting the certificate
 

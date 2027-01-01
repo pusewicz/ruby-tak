@@ -32,7 +32,7 @@ module RubyTAK
       cert.issuer = certificate.subject
       cert.public_key = request.public_key
       cert.not_before = Time.now
-      cert.not_after = Time.now + (validity_days * 24 * 60 * 60)
+      cert.not_after = expires_at = Time.now + (validity_days * 24 * 60 * 60)
 
       ef = OpenSSL::X509::ExtensionFactory.new
       ef.subject_certificate = cert
@@ -44,15 +44,17 @@ module RubyTAK
       cert.add_extension(ef.create_extension("authorityKeyIdentifier", "keyid:always", false))
 
       cert.sign(ca_key, OpenSSL::Digest.new("SHA256"))
+      Users.record_certificate(username, cert.serial, expires_at)
       cert
     end
 
-    # The user a client certificate belongs to, or nil if the account is gone
+    # The user a client certificate belongs to, or nil if it wasn't
+    # issued to an account that still exists
     def self.username(certificate)
       return if certificate.nil?
 
       name = certificate.subject.to_a.assoc("CN")&.at(1).to_s
-      name if Users.exist?(name)
+      name if Users.certificate?(name, certificate.serial)
     end
 
     private

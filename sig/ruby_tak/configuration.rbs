@@ -36,6 +36,7 @@ module RubyTAK
 
     private
 
+    def parse_port: (String name, String | Integer value) -> Integer
     def config_home: () -> Pathname
     def data_home: () -> Pathname
     def xdg: () -> XDG::Environment

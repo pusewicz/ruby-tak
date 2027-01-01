@@ -15,6 +15,7 @@ module WEBrick
             | () { (String) -> void } -> String?
     def path_info: () -> String
     def host: () -> String
+    def peeraddr: () -> Array[String]
     def port: () -> Integer
     def client_cert: () -> OpenSSL::X509::Certificate?
     def header: () -> Hash[String, untyped]
