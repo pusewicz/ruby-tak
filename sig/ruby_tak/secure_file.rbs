@@ -1,0 +1,5 @@
+module RubyTAK
+  module SecureFile
+    def self?.write: (Pathname | String path, String data) -> void
+  end
+end

@@ -24,6 +24,7 @@ module RubyTAK
     def server_crt_path: () -> Pathname
     def server_key_path: () -> Pathname
     def server_p12_path: () -> Pathname
+    def users_path: () -> Pathname
     def subdirectory: () -> String
     def cot_ssl_port=: (String | Integer value) -> Integer
     def cert_enrollment_port=: (String | Integer value) -> Integer

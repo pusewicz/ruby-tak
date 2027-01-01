@@ -16,9 +16,9 @@ module RubyTAK
     attr_reader group: String?
     attr_reader last_activity_at: Time
 
-    def initialize: (untyped socket, ?authenticated: bool) -> void
+    def initialize: (untyped socket) -> void
     def authenticated?: () -> bool
-    def authenticate!: (username: String?, uid: String?) -> void
+    def authenticate!: (username: String?, ?uid: String?) -> void
     def readpartial: (Integer maxlen) -> String
     def write: (untyped data) -> Integer?
     def close: () -> void

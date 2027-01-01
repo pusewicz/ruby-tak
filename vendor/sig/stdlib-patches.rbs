@@ -15,3 +15,8 @@ module OpenSSL
     end
   end
 end
+
+# From io/console
+class IO
+  def getpass: (?String prompt) -> String?
+end

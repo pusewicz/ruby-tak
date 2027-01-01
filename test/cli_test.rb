@@ -74,6 +74,7 @@ class CLITest < Minitest::Test
         # Verify certificate is valid X.509
         cert = OpenSSL::X509::Certificate.new(File.read(ca_crt_path))
 
+        assert_in_delta 3652, (cert.not_after - cert.not_before) / 86_400
         assert_equal "RubyTAK CA", cert.subject.to_a.find { |attr| attr[0] == "CN" }[1]
       end
     end
@@ -272,5 +273,63 @@ class CLITest < Minitest::Test
     assert_match(/Usage: ruby_tak/, output[0])
     assert_match(/Subcommands:/, output[0])
     assert_match(/server/, output[0])
+  end
+
+  def run_user(*args, input: nil)
+    stdin = $stdin
+    $stdin = StringIO.new(input.to_s)
+    capture_io { @cli.run(["user", *args]) }.first
+  ensure
+    $stdin = stdin
+  end
+
+  def with_users_file(&)
+    Dir.mktmpdir { |dir| RubyTAK.configuration.stub(:users_path, Pathname.new(dir).join("users.json"), &) }
+  end
+
+  def test_user_add_and_list
+    with_users_file do
+      run_user("add", "alice", "Red", "Blue", input: "s3cret\n")
+
+      assert RubyTAK::Users.authenticate?("alice", "s3cret")
+      assert_equal "alice\tRed, Blue\n", run_user("list")
+    end
+  end
+
+  def test_user_password_groups_and_remove
+    with_users_file do
+      run_user("add", "alice", input: "old\n")
+      run_user("password", "alice", input: "new\n")
+      run_user("groups", "alice", "Red")
+
+      assert RubyTAK::Users.authenticate?("alice", "new")
+      assert_equal %w[Red], RubyTAK::Users.groups("alice")
+      run_user("remove", "alice")
+
+      refute RubyTAK::Users.exist?("alice")
+    end
+  end
+
+  def test_user_add_prompts_without_echo_on_a_terminal
+    terminal = Minitest::Mock.new
+    terminal.expect(:tty?, true)
+    terminal.expect(:getpass, "s3cret", ["Password: "])
+    stdin = $stdin
+    $stdin = terminal
+    with_users_file do
+      capture_io { @cli.run(%w[user add alice]) }
+
+      assert RubyTAK::Users.authenticate?("alice", "s3cret")
+    end
+  ensure
+    $stdin = stdin
+  end
+
+  def test_user_errors_exit_with_a_message
+    [%w[remove nobody], %w[add], %w[bogus alice]].each do |args|
+      output = capture_io { assert_raises(SystemExit) { @cli.run(["user", *args]) } }.first
+
+      assert_match(/does not exist|Usage/, output)
+    end
   end
 end

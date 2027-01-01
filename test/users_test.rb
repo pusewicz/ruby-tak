@@ -18,4 +18,75 @@ class UsersTest < Minitest::Test
   def test_authenticate_rejects_nil_username_and_nil_password
     refute RubyTAK::Users.authenticate?(nil, nil)
   end
+
+  def with_users
+    Dir.mktmpdir do |dir|
+      RubyTAK.configuration.stub(:users_path, Pathname.new(dir).join("users.json")) { yield RubyTAK::Users }
+    end
+  end
+
+  def test_there_are_no_users_by_default
+    with_users { |users| assert_empty users.all }
+  end
+
+  def test_add_stores_a_hash_in_a_private_file
+    with_users do |users|
+      users.add("alice", "s3cret")
+      path = RubyTAK.configuration.users_path
+
+      assert users.authenticate?("alice", "s3cret")
+      refute_includes path.read, "s3cret"
+      assert_equal 0o100600, path.stat.mode
+    end
+  end
+
+  def test_add_rejects_bad_names_duplicates_and_empty_passwords
+    with_users do |users|
+      users.add("alice", "x")
+
+      [["alice", "y"], ["a/b", "y"], ["bob", ""]].each do |name, password|
+        assert_raises(RubyTAK::Users::InvalidUser) { users.add(name, password) }
+      end
+    end
+  end
+
+  def test_change_password
+    with_users do |users|
+      users.add("alice", "old", groups: %w[Red])
+      users.change_password("alice", "new")
+
+      refute users.authenticate?("alice", "old")
+      assert users.authenticate?("alice", "new")
+      assert_equal %w[Red], users.groups("alice")
+    end
+  end
+
+  def test_change_groups_falls_back_to_the_default_group
+    with_users do |users|
+      users.add("alice", "x", groups: %w[Red Blue Red])
+
+      assert_equal %w[Red Blue], users.groups("alice")
+      users.change_groups("alice", [])
+
+      assert_equal [RubyTAK::Users::DEFAULT_GROUP], users.groups("alice")
+    end
+  end
+
+  def test_remove
+    with_users do |users|
+      users.add("alice", "x")
+      users.remove("alice")
+
+      refute users.exist?("alice")
+      assert_raises(RubyTAK::Users::InvalidUser) { users.remove("alice") }
+    end
+  end
+
+  def test_unreadable_file_raises_instead_of_dropping_every_user
+    with_users do
+      RubyTAK.configuration.users_path.write("{")
+
+      assert_raises(RubyTAK::Users::InvalidUser) { RubyTAK::Users.all }
+    end
+  end
 end

@@ -39,7 +39,7 @@ module RubyTAK
         AccessLog: []
       )
       server.mount_proc("/Marti/api/tls/config") { |req, res| with_auth(req, res) { tls_config(req, res) } }
-      server.mount_proc("/Marti/api/tls/signClient/v2") { |req, res| with_auth(req, res) { sign_client(req, res) } }
+      server.mount_proc("/Marti/api/tls/signClient/v2") { |req, res| with_auth(req, res) { |username| sign_client(req, res, username) } }
       server.mount_proc("/Marti/api/tls/profile/enrollment") { |req, res| with_auth(req, res) { res.status = 204 } }
       server.mount_proc("/") { |req, res| handle_unknown(req, res) }
       logger.info("Starting #{self.class.name} on port #{config.cert_enrollment_port}")
@@ -59,13 +59,13 @@ module RubyTAK
       encoded = req["Authorization"].to_s.delete_prefix("Basic ")
       username, password = Base64.decode64(encoded).split(":", 2)
 
-      unless Users.authenticate?(username, password)
+      unless username && Users.authenticate?(username, password)
         logger.warn("ENROLL: AUTH FAILED #{username.inspect}")
         res.status = 401
         return
       end
 
-      yield
+      yield username
     end
 
     def tls_config(_req, res)
@@ -76,10 +76,10 @@ module RubyTAK
       XML
     end
 
-    def sign_client(req, res)
+    def sign_client(req, res, username)
       logger.debug("ENROLL: signClient/v2 content-type=#{req.content_type.inspect} body=#{req.body.inspect}")
 
-      signed_cert = @certificate_authority.sign_client_csr(req.body)
+      signed_cert = @certificate_authority.sign_client_csr(req.body, username: username)
       signed_cert_der = Base64.strict_encode64(signed_cert.to_der)
       ca_der = Base64.strict_encode64(@certificate_authority.certificate.to_der)
       json = { signedCert: signed_cert_der, ca0: ca_der, ca1: ca_der }.to_json

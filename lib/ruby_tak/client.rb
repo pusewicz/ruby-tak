@@ -10,14 +10,14 @@ module RubyTAK
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
     WRITE_TIMEOUT = 5 # seconds
 
-    def initialize(socket, authenticated: false)
+    def initialize(socket)
       @socket = socket
       @socket_mutex = Mutex.new
       @remote_addr = socket.peeraddr.last
       @uid = "__ANONYMOUS-#{SecureRandom.hex(6)}-#{@remote_addr}"
       @last_activity_at = Time.now
       @buffer = "".b
-      @authenticated = authenticated
+      @authenticated = false
       @identified = false
     end
 
@@ -25,7 +25,7 @@ module RubyTAK
       @authenticated
     end
 
-    def authenticate!(username:, uid:)
+    def authenticate!(username:, uid: nil)
       @username = username
       @uid = uid if uid && !@identified
       @authenticated = true

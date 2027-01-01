@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Breaking:** the built-in `rubytak` / `password` account is gone. Add your
+  own with `ruby_tak user add USERNAME` before upgrading a running server.
+  Passwords are stored hashed.
+- Enrolled certificates carry the name of the user who logged in, whatever the
+  client asked for, and stop working when that user is removed. Devices enrolled
+  under a name that isn't an account must enroll again.
+- Private keys are created readable only by their owner.
 - The CoT port now requires authentication. Clients need a certificate signed by
   the RubyTAK CA (issued by enrollment) or a successful `<auth>` message before
   they can send or receive events. Previously any TLS client could do both.

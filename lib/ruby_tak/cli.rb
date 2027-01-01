@@ -4,6 +4,8 @@ require "optparse"
 
 module RubyTAK
   class CLI
+    USER_USAGE = "Usage: ruby_tak user <add|password|groups|remove> USERNAME [GROUP...] | user list"
+
     def run(args = ARGV)
       options = {} #: Hash[Symbol, Integer]
 
@@ -17,6 +19,9 @@ module RubyTAK
         end,
         "certificate" => OptionParser.new do |opts|
           opts.banner = "Usage: ruby_tak certificate <ca|server> [options]"
+        end,
+        "user" => OptionParser.new do |opts|
+          opts.banner = USER_USAGE
         end
       }
 
@@ -61,6 +66,8 @@ module RubyTAK
       when "server"
         RubyTAK.configuration.cot_ssl_port = options[:port] if options[:port]
         RubyTAK::Server.start
+      when "user"
+        manage_users(*args)
       when "certificate"
         cert_type = args.shift
         case cert_type
@@ -77,6 +84,35 @@ module RubyTAK
     end
 
     private
+
+    def manage_users(action = nil, username = nil, *groups)
+      return list_users if action == "list"
+
+      if username.nil? || !%w[add password groups remove].include?(action)
+        puts USER_USAGE
+        exit 1
+      end
+
+      case action
+      when "add" then Users.add(username, read_password, groups: groups)
+      when "password" then Users.change_password(username, read_password)
+      when "groups" then Users.change_groups(username, groups)
+      when "remove" then Users.remove(username)
+      end
+      puts "Done. Groups and removals apply to connected clients when they reconnect."
+    rescue Users::InvalidUser => e
+      puts "Error: #{e.message}"
+      exit 1
+    end
+
+    def list_users
+      Users.all.each { |name, user| puts "#{name}\t#{user["groups"].join(", ")}" }
+    end
+
+    def read_password
+      require "io/console"
+      $stdin.tty? ? $stdin.getpass("Password: ") : $stdin.gets&.chomp
+    end
 
     def generate_ca_certificate
       require "openssl"
@@ -106,7 +142,7 @@ module RubyTAK
       cert.issuer = cert.subject # self-signed
       cert.public_key = key.public_key
       cert.not_before = Time.now
-      cert.not_after = Time.now + (365 * 24 * 60 * 60 * 10) # 10 years (3652 days)
+      cert.not_after = Time.now + (3652 * 24 * 60 * 60) # 10 years
 
       # Add extensions for CA
       ef = OpenSSL::X509::ExtensionFactory.new
@@ -121,8 +157,7 @@ module RubyTAK
       cert.sign(key, OpenSSL::Digest.new("SHA256"))
 
       # Save PEM files
-      File.write(ca_key_path, key.to_pem)
-      File.chmod(0o600, ca_key_path)
+      SecureFile.write(ca_key_path, key.to_pem)
       File.write(ca_crt_path, cert.to_pem)
 
       puts "CA certificate generated successfully:"
@@ -193,8 +228,7 @@ module RubyTAK
       server_cert.sign(ca_key, OpenSSL::Digest.new("SHA256"))
 
       # Save PEM files
-      File.write(server_key_path, server_key.to_pem)
-      File.chmod(0o600, server_key_path)
+      SecureFile.write(server_key_path, server_key.to_pem)
       File.write(server_crt_path, server_cert.to_pem)
 
       puts "Server certificate generated successfully:"
