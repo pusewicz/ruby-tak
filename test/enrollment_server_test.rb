@@ -27,6 +27,12 @@ class EnrollmentServerTest < Minitest::Test
     refute_match(/server.rb/, @log_output.string)
   end
 
+  def test_closed_connections_are_not_logged
+    RubyTAK::EnrollmentServer::LoggerIO.new(@logger) << "ERROR OpenSSL::SSL::SSLError: SSL_read: unexpected eof while reading\n"
+
+    assert_empty @log_output.string
+  end
+
   def test_unknown_path_logs_request_and_responds_not_found
     with_enrollment_server do |_server, port|
       response = get(port, "/nonexistent")

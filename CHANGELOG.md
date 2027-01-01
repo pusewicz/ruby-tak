@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A web UI on port `8447` (`ADMIN_PORT`) to manage users, connected
+  clients and shared files.
+  Only members of the group `admin` can sign in. If you already use a group with
+  that name, its members become admins.
+- `ruby_tak server` creates the certificates if there are none, and shows a link
+  to a setup page while there is no admin.
+- The first user always joins the group `admin`.
 - Missions (Data Sync): clients can create missions, subscribe to them, and share
   map items and files in them, optionally behind a password. Only users who share
   a group with the creator can see a mission. Invitations and log entries are not

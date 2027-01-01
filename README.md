@@ -7,17 +7,31 @@ RubyTAK—TAK server written in Ruby
     git clone https://github.com/pusewicz/ruby-tak.git
     cd ruby-tak
     ./bin/setup
-    ./exe/ruby_tak certificate ca
-    ./exe/ruby_tak certificate server
-    ./exe/ruby_tak user add USERNAME
     ./exe/ruby_tak server
 
-See "Trusting the certificate" below to connect a TAK client to the server.
+The first start creates the certificates and shows a link. Open it in a browser
+to create your admin account and see how to connect a device. Your browser will
+warn you about the certificate, because RubyTAK signs its own.
+
+## Web UI
+
+Admins can manage the server at `https://HOST:8447/`: see and disconnect
+clients, add and edit users, revoke their certificates, remove shared files, and
+download the certificate that devices need.
+
+Whoever is in the group `admin` can sign in. The first user always joins it,
+whether you add them in the browser or with `ruby_tak user add`. It is otherwise
+a normal group, so admins also see each other in their TAK apps. While the
+server has no admin, it shows a new setup link every time it starts. To make an
+existing account the admin, enter its username and password there.
+
+The web UI is reachable from the network. If you don't want that, block port
+`8447` in your firewall.
 
 ## Users
 
-There is no default account. `ruby_tak user add USERNAME` asks for a password
-and stores a hash of it in `~/.config/ruby_tak/users.json`. The other commands
+You can also manage users in the terminal. `ruby_tak user add USERNAME` asks for
+a password and stores a hash of it in `~/.config/ruby_tak/users.json`. The other commands
 are `user password`, `user groups`, `user revoke`, `user remove` and `user list`.
 A running server applies changes within a few seconds.
 
@@ -39,6 +53,7 @@ to the team color users pick in their app.
 | `8089` | `PORT`               | Streaming events                |
 | `8446` | `ENROLLMENT_PORT`    | Getting a client certificate    |
 | `8443` | `API_PORT`           | Data packages, files, missions  |
+| `8447` | `ADMIN_PORT`         | Web UI                          |
 
 Shared files can be up to 50 MB. They are kept in
 `~/.local/share/ruby_tak/data_packages/` until you delete them
@@ -50,7 +65,7 @@ Missions are kept in `~/.local/share/ruby_tak/missions/`.
 
 RubyTAK signs its own certificates — there's no public CA — so each client
 needs to be told to trust `ruby_tak-ca.crt` (from
-`~/.config/ruby_tak/certs/`) before it will connect:
+`~/.config/ruby_tak/certs/`, or `https://HOST:8447/ruby_tak-ca.crt`) before it will connect:
 
 - **macOS** (including a "Designed for iPad/iPhone" TAK app running
   natively on Apple Silicon): open the `.crt` file in Keychain Access to

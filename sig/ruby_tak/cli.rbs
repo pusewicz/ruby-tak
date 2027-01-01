@@ -7,6 +7,7 @@ module RubyTAK
 
     private
 
+    def create_missing_certificates: () -> void
     def manage_users: (?String? action, ?String? username, *String groups) -> void
     def manage_packages: (?String? action, ?String? hash, *String) -> void
     def list_users: () -> void

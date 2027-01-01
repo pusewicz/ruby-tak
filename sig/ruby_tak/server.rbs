@@ -19,8 +19,11 @@ module RubyTAK
 
     def self.start: () -> void
 
-    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?missions: Missions, ?data_package_server: HTTPSServer) -> void
+    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?missions: Missions, ?data_package_server: HTTPSServer, ?admin_server: HTTPSServer) -> void
     def start: () -> void
+    def clients: () -> Array[Client]
+    def apply_user_changes: () -> void
+    def disconnect: (Array[Client] clients) -> void
 
     private
 
@@ -29,7 +32,6 @@ module RubyTAK
     def start_connection_watchdog: () -> Thread
     def check_clients: () -> void
     def disconnect_idle_clients: (?Time now) -> void
-    def apply_user_changes: () -> void
     def accept_connection: (untyped socket) -> void
     def at_capacity?: () -> bool
     def ssl_context: () -> OpenSSL::SSL::SSLContext

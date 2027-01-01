@@ -7,7 +7,7 @@ module RubyTAK
   class Configuration
     class ArgumentError < ::ArgumentError; end
 
-    attr_reader :storage_limit, :cot_ssl_port, :cert_enrollment_port, :api_port
+    attr_reader :storage_limit, :cot_ssl_port, :cert_enrollment_port, :api_port, :admin_port
     attr_accessor :ca_crt, :ca_key, :server_crt, :server_key, :server_p12, :hostname, :protobuf
 
     def initialize(env = ENV.to_h)
@@ -22,6 +22,7 @@ module RubyTAK
       self.cot_ssl_port = env.fetch("PORT", 8089)
       self.cert_enrollment_port = env.fetch("ENROLLMENT_PORT", 8446)
       self.api_port = env.fetch("API_PORT", 8443)
+      self.admin_port = env.fetch("ADMIN_PORT", 8447)
     end
 
     def ca_crt_path
@@ -62,6 +63,10 @@ module RubyTAK
 
     def api_port=(value)
       @api_port = parse_port("api_port", value)
+    end
+
+    def admin_port=(value)
+      @admin_port = parse_port("admin_port", value)
     end
 
     # For all shared files together

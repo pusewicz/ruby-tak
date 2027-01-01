@@ -19,14 +19,15 @@ module RubyTAK
     end
 
     def initialize(logger: RubyTAK.logger, enrollment_server: EnrollmentServer.new(logger: logger), missions: Missions.new,
-                   data_package_server: DataPackageServer.new(logger: logger, missions: missions))
+                   data_package_server: DataPackageServer.new(logger: logger, missions: missions),
+                   admin_server: AdminServer.new(server: self, logger: logger))
       @port = RubyTAK.configuration.cot_ssl_port
       @logger = logger
       @clients = ::Set.new
       @clients_mutex = Mutex.new
       @in_flight_count = 0
       @in_flight_mutex = Mutex.new
-      @https_servers = { "EnrollmentServer" => enrollment_server, "DataPackageServer" => data_package_server }
+      @https_servers = { "EnrollmentServer" => enrollment_server, "DataPackageServer" => data_package_server, "AdminServer" => admin_server }
       @missions = missions
       missions.on_notice { |notice, mission, subscribers_only, uid| send_to_mission(notice, mission, subscribers_only, uid) }
       logger.info("Starting #{self.class.name} v#{RubyTAK::VERSION} on port #{@port}")
@@ -37,7 +38,6 @@ module RubyTAK
     # https://stackoverflow.com/questions/29858113/unable-to-make-socket-accept-non-blocking-ruby-2-2
     def start
       ssl_context
-      logger.warn("There are no users yet. Add one with: ruby_tak user add USERNAME") if Users.all.empty?
       start_connection_watchdog
       @https_servers.each { |name, server| start_https_server(name, server) }
       loop do
@@ -46,6 +46,30 @@ module RubyTAK
       end
     rescue Interrupt
       shutdown
+    end
+
+    def clients
+      @clients_mutex.synchronize { @clients.to_a }
+    end
+
+    # `ruby_tak user` changes the file, and can't reach the running server
+    def apply_user_changes
+      users = Users.all
+      authenticated_clients.each do |client|
+        user = users[client.username]
+        if user.nil? || !Users.valid_credential?(user, client.credential)
+          logger.warn("REVOKED: #{client.uid} can't use the account #{client.username} any more")
+          handle_disconnect(client)
+        elsif client.access_groups != user["groups"]
+          logger.info("GROUPS: #{client.uid} is now in #{user["groups"].join(", ")}")
+          client.access_groups = user["groups"]
+        end
+      end
+    end
+
+    # Clients usually connect again by themselves
+    def disconnect(clients)
+      clients.each { handle_disconnect(it) }
     end
 
     private
@@ -92,21 +116,6 @@ module RubyTAK
       idle.each do |client|
         logger.warn("TIMEOUT: #{client.uid}")
         handle_disconnect(client)
-      end
-    end
-
-    # `ruby_tak user` changes the file, and can't reach the running server
-    def apply_user_changes
-      users = Users.all
-      authenticated_clients.each do |client|
-        user = users[client.username]
-        if user.nil? || !Users.valid_credential?(user, client.credential)
-          logger.warn("REVOKED: #{client.uid} can't use the account #{client.username} any more")
-          handle_disconnect(client)
-        elsif client.access_groups != user["groups"]
-          logger.info("GROUPS: #{client.uid} is now in #{user["groups"].join(", ")}")
-          client.access_groups = user["groups"]
-        end
       end
     end
 
@@ -248,7 +257,7 @@ module RubyTAK
 
     def handle_disconnect(client)
       result, client_count = @clients_mutex.synchronize do
-        [@clients.delete(client), @clients.size]
+        [@clients.delete?(client), @clients.size]
       end
       return unless result
 

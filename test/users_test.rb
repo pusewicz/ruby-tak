@@ -78,7 +78,7 @@ class UsersTest < Minitest::Test
 
       refute users.authenticate?("alice", "old")
       assert users.authenticate?("alice", "new")
-      assert_equal %w[Red], users.groups("alice")
+      assert_equal %w[Red admin], users.groups("alice")
     end
   end
 
@@ -86,10 +86,22 @@ class UsersTest < Minitest::Test
     with_users do |users|
       users.add("alice", "x", groups: %w[Red Blue Red])
 
-      assert_equal %w[Red Blue], users.groups("alice")
+      assert_equal %w[Red Blue admin], users.groups("alice")
       users.change_groups("alice", [])
 
       assert_equal [RubyTAK::Users::DEFAULT_GROUP], users.groups("alice")
+    end
+  end
+
+  def test_only_the_first_user_becomes_an_admin
+    with_users do |users|
+      users.add("alice", "x")
+      users.add("bob", "x")
+
+      assert_equal [RubyTAK::Users::DEFAULT_GROUP, "admin"], users.groups("alice")
+      assert users.admin?("alice")
+      refute users.admin?("bob")
+      refute users.admin?("nobody")
     end
   end
 

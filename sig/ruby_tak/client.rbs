@@ -12,7 +12,6 @@ module RubyTAK
 
     @socket: untyped
     @socket_mutex: Thread::Mutex
-    @connected_at: Time
     @buffer: String
     @scanned: Integer
     @closed: bool
@@ -28,6 +27,7 @@ module RubyTAK
     attr_reader remote_addr: String?
     attr_reader callsign: String?
     attr_reader group: String?
+    attr_reader connected_at: Time
     attr_reader last_activity_at: Time
     attr_reader position: Message?
 

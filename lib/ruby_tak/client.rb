@@ -10,7 +10,7 @@ module RubyTAK
     # What the client logged in with, see Users.valid_credential?
     attr_reader :credential
     attr_accessor :access_groups
-    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at, :position
+    attr_reader :uid, :username, :remote_addr, :callsign, :group, :connected_at, :last_activity_at, :position
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
     MAX_LOGIN_SIZE = 16 * 1024 # before authenticating

@@ -4,6 +4,7 @@ module RubyTAK
     end
 
     DEFAULT_GROUP: String
+    ADMIN_GROUP: String
     USERNAME: Regexp
     LOGINS: Logins
     PBKDF2_ITERATIONS: Integer
@@ -18,6 +19,7 @@ module RubyTAK
     def self?.certificate?: (String username, Integer | OpenSSL::BN serial) -> bool
     def self?.exist?: (String? username) -> bool
     def self?.groups: (String? username) -> Array[String]
+    def self?.admin?: (String? username) -> bool
     def self?.add: (String? username, String? password, ?groups: Array[String]) -> void
     def self?.change_password: (String? username, String? password) -> void
     def self?.change_groups: (String? username, Array[String] groups) -> void

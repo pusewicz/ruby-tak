@@ -27,8 +27,14 @@ module WEBrick
     def peeraddr: () -> Array[String]
     def port: () -> Integer
     def client_cert: () -> OpenSSL::X509::Certificate?
+    def cookies: () -> Array[Cookie]
     def header: () -> Hash[String, untyped]
     def []: (String header_name) -> String?
+  end
+
+  class Cookie
+    def name: () -> String
+    def value: () -> String?
   end
 
   class HTTPResponse
@@ -54,6 +60,8 @@ module WEBrick
       def code: () -> Integer
     end
     class BadRequest < ClientError
+    end
+    class Unauthorized < ClientError
     end
     class Forbidden < ClientError
     end

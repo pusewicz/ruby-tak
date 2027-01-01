@@ -1,0 +1,88 @@
+module RubyTAK
+  class AdminServer < HTTPSServer
+    type params = Hash[String, untyped]
+    type request = WEBrick::HTTPRequest
+    type response = WEBrick::HTTPResponse
+
+    # What the web UI needs from Server
+    interface _ClientList
+      def clients: () -> Array[Client]
+      def disconnect: (Array[Client] clients) -> void
+      def apply_user_changes: () -> void
+    end
+
+    class Invalid < RubyTAK::Error
+    end
+
+    class Session < Data
+      attr_reader username: String
+      attr_reader password_hash: String?
+      attr_reader expires_at: Time
+
+      def self.new: (username: String, password_hash: String?, expires_at: Time) -> instance
+      def self.members: () -> [ :username, :password_hash, :expires_at ]
+    end
+
+    WEB_ROOT: String
+    FILES: Hash[String, [ String, String ]]
+    CA_PATH: String
+    PUBLIC_ACTIONS: Hash[String, Symbol]
+    ADMIN_ACTIONS: Hash[String, Symbol]
+    HEADERS: Hash[String, String]
+    COOKIE: String
+    SESSION_DURATION: Integer
+    MAX_BODY_SIZE: Integer
+    MIN_PASSWORD_LENGTH: Integer
+    MAX_TEXT_LENGTH: Integer
+
+    @tak_server: _ClientList
+    @packages: DataPackages
+    @started_at: Time
+    @setup_code: String
+    @sessions: Hash[String, Session]
+    @sessions_mutex: Thread::Mutex
+
+    def initialize: (server: _ClientList, ?logger: ::Logger, ?packages: DataPackages) -> void
+
+    private
+
+    def port: () -> Integer
+    def options: () -> Hash[Symbol, untyped]
+    def mount: (WEBrick::HTTPServer server) -> void
+    def handle: (request req, response res) -> void
+    def perform: (request req, response res) -> void
+    def setup: (request req, response res, params params) -> String
+    def login: (request req, response res, params params) -> String
+    def logout: (request req, response res, params _params, String _admin) -> void
+    def add_user: (request _req, response _res, params params, String admin) -> void
+    def change_password: (request _req, response res, params params, String admin) -> void
+    def change_groups: (request _req, response _res, params params, String admin) -> void
+    def remove_user: (request _req, response _res, params params, String admin) -> void
+    def disconnect_client: (request _req, response _res, params params, String admin) -> void
+    def revoke_certificates: (request _req, response _res, params params, String admin) -> void
+    def remove_file: (request _req, response _res, params params, String admin) -> void
+    def setup?: () -> bool
+    def check_login: (request req, String username, params params) -> void
+    def new_password: (params params) -> String
+    def groups: (params params) -> Array[String]
+    def text: (params params, String name) -> String
+    def parse: (request req) -> params
+    def start_session: (response res, String username) -> String
+    def admin: (request req) -> String?
+    def password_hash: (String username) -> String?
+    def session_id: (request req) -> String
+    def cookie: (response res, String value, Integer max_age) -> void
+    def state: (String? username) -> Hash[Symbol, untyped]
+    def describe_server: () -> Hash[Symbol, untyped]
+    def expiry: (Pathname path) -> String?
+    def describe_client: (Client client) -> Hash[Symbol, untyped]
+    def describe_user: (String name, Hash[String, untyped] user) -> Hash[Symbol, untyped]
+    def describe_file: (Hash[String, untyped] package) -> Hash[Symbol, untyped]
+    def clean: (String? text) -> String?
+    def json: (response res, untyped object) -> void
+    def fail_with: (response res, Integer status, String message) -> void
+    def send_file: (response res, String path, String type) -> void
+    def addresses: () -> Array[String]
+    def announce: () -> void
+  end
+end

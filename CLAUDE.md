@@ -196,6 +196,9 @@ lib/ruby_tak/
   enrollment_server.rb     # Certificate enrollment, port 8446
   data_package_server.rb   # File sharing, port 8443
   data_packages.rb         # Storage for shared files
+  admin_server.rb          # Web UI and its JSON API, port 8447
+
+web/              # Web UI: plain HTML, CSS and JavaScript, no build step
 
 test/
   *_test.rb       # Minitest tests
