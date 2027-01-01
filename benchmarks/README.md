@@ -10,7 +10,12 @@ Benchmark scripts for profiling and testing RubyTAK server performance.
    ./exe/ruby_tak server
    ```
 
-2. Run benchmarks from this directory
+2. Set the account the clients log in with:
+   ```bash
+   export TAK_USERNAME=bench TAK_PASSWORD=secret # from: ruby_tak user add bench
+   ```
+
+3. Run benchmarks from this directory
 
 ## Available Benchmarks
 

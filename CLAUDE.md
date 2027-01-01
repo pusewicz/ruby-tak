@@ -157,6 +157,12 @@ assert_match(/expected text/, output[0])
 - **Signature**: SHA256
 - **Extensions**: basicConstraints=CA:TRUE, keyUsage=keyCertSign,cRLSign
 - **Subject**: CN=RubyTAK CA, O=RubyTAK, C=US
+- **Serial**: Random 64-bit number, so that macOS accepts a regenerated CA
+
+#### Client Certificates
+
+Signed from a CSR during enrollment. The CN is always the username that logged
+in, because the servers use it to identify the user.
 
 #### Server Certificate
 
@@ -176,11 +182,20 @@ assert_match(/expected text/, output[0])
 
 ```
 lib/ruby_tak/
-  cli.rb           # Command-line interface
-  server.rb        # Main server logic
-  client.rb        # Client connection wrapper
-  message.rb       # Message parsing/handling
-  configuration.rb # App configuration
+  cli.rb                   # Command-line interface
+  configuration.rb         # App configuration
+  users.rb                 # Accounts, password hashes and groups
+  secure_file.rb           # Writes keys and user data with mode 0600
+  certificate_authority.rb # Signs client certificates
+  server.rb                # CoT streaming server: auth, routing, groups
+  client.rb                # Client connection, framing and outgoing queue
+  message.rb               # Received CoT message
+  message_builder.rb       # Messages the server sends
+  tak_protocol.rb          # CoT XML <-> TAK Protocol v1 (protobuf)
+  https_server.rb          # Base class of the two HTTPS APIs
+  enrollment_server.rb     # Certificate enrollment, port 8446
+  data_package_server.rb   # File sharing, port 8443
+  data_packages.rb         # Storage for shared files
 
 test/
   *_test.rb       # Minitest tests
@@ -193,6 +208,7 @@ benchmarks/       # Performance testing scripts
 Uses XDG directories via the `xdg` gem:
 
 - Certificates: `~/.config/ruby_tak/certs/`
+- Users: `~/.config/ruby_tak/users.json`
 - Data packages: `~/.local/share/ruby_tak/data_packages/`
 
 Validate configuration values in setters:

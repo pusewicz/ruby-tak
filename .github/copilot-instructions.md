@@ -7,7 +7,7 @@ RubyTAK is a TAK (Team Awareness Kit) server written in Ruby. It provides secure
 ## Language and Version
 
 - **Language**: Ruby
-- **Version**: 3.4.7 (minimum 3.4 required)
+- **Version**: 4.0.7 (minimum 4.0 required)
 - Uses `frozen_string_literal: true` in all Ruby files
 - Uses Zeitwerk for autoloading
 
@@ -38,7 +38,7 @@ bundle exec rake rubocop
 # or
 bundle exec rake
 ```
-This runs both tests and RuboCop.
+This runs the tests, RuboCop and the RBS type checks.
 
 ## Coding Conventions
 
@@ -72,7 +72,7 @@ This runs both tests and RuboCop.
 
 ### RuboCop Configuration
 
-- Target Ruby version: 3.4
+- Target Ruby version: 4.0
 - NewCops enabled
 - Line length limits disabled
 - Method length, ABC size, cyclomatic complexity, and perceived complexity metrics disabled
@@ -90,30 +90,7 @@ This runs both tests and RuboCop.
 
 ## Project Structure
 
-```
-lib/
-  ruby_tak/
-    cli.rb              # Command-line interface
-    client.rb           # Client data package generation
-    configuration.rb    # Configuration management
-    message.rb          # CoT message representation
-    message_builder.rb  # CoT message builder
-    message_parser.rb   # CoT message parser
-    server.rb           # TCP/SSL server implementation
-    version.rb          # Version constant
-  ruby_tak.rb           # Main entry point with Zeitwerk setup
-
-test/
-  *_test.rb             # Test files corresponding to lib files
-  test_helper.rb        # Test configuration and setup
-
-exe/
-  ruby_tak              # Executable entry point
-
-.github/
-  workflows/
-    ruby.yml            # CI workflow (runs rake default task)
-```
+See "File Structure" in [CLAUDE.md](../CLAUDE.md).
 
 ## Dependencies
 
@@ -131,15 +108,17 @@ Key dependencies include:
 - Default configuration directory: `~/.config/ruby_tak/`
 - Certificates stored in: `~/.config/ruby_tak/certs/`
 - Data packages stored in: `~/.local/share/ruby_tak/data_packages/`
-- Default CoT SSL port: 8089
+- Users stored in: `~/.config/ruby_tak/users.json`
+- Default ports: 8089 (CoT), 8446 (enrollment), 8443 (data packages)
 
 ## Key Features
 
 1. **Certificate Management**: CA and server certificate generation
 2. **SSL/TLS Server**: Secure communication on configurable port
 3. **CoT Message Handling**: Parsing and building Cursor on Target messages
-4. **Client Data Packages**: iTAK connection package generation
-5. **CLI**: User-friendly command-line interface using Thor-like pattern
+4. **Enrollment**: Issues client certificates to users who log in
+5. **Data Packages**: File sharing between clients
+6. **CLI**: Command-line interface using OptionParser
 
 ## Development Workflow
 
@@ -151,7 +130,7 @@ Key dependencies include:
 ## CI/CD
 
 - GitHub Actions workflow runs on push to main and on pull requests
-- Workflow runs `bundle exec rake` (tests + RuboCop)
+- Workflow runs `bundle exec rake` (tests, RuboCop and type checks)
 - Ruby is set up with bundler cache enabled
 
 ## Important Notes
