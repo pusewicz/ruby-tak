@@ -43,7 +43,7 @@ module RubyTAK
         "/" => :unknown
       }.each do |path, handler|
         server.mount_proc(path) do |req, res|
-          logger.info("API: #{req.request_method} #{req.path}")
+          logger.info("API: #{req.request_method} #{req.path.inspect}")
           with_auth(req, res) { |username| send(handler, req, res, username) }
         rescue WEBrick::HTTPStatus::RequestEntityTooLarge
           raise
@@ -86,11 +86,11 @@ module RubyTAK
       return send_package(req, res, package) unless req.request_method == "PUT"
       raise WEBrick::HTTPStatus::Forbidden unless package["submitter"] == username
 
-      @packages.change_tool(package["hash"], read_body(req).strip == "private" ? "private" : "public")
+      @packages.change_tool(package["hash"], username, read_body(req, 1024).strip == "private" ? "private" : "public")
     end
 
     def search(_req, res, username)
-      results = @packages.search(groups: Users.groups(username)).map.with_index(1) { |package, index| describe(package, index) }
+      results = @packages.search(username, Users.groups(username)).map.with_index(1) { |package, index| describe(package, index) }
       json(res, { resultCount: results.size, results: results })
     end
 
@@ -114,7 +114,7 @@ module RubyTAK
     end
 
     def find(hash, username)
-      @packages.find(hash, groups: Users.groups(username)) || raise(WEBrick::HTTPStatus::NotFound, "no such package")
+      @packages.find(hash, username, Users.groups(username)) || raise(WEBrick::HTTPStatus::NotFound, "no such package")
     end
 
     def send_package(req, res, package)
@@ -167,25 +167,15 @@ module RubyTAK
 
     # The file is either the whole body or the first file in a form
     def read_upload(req)
-      body = read_body(req)
+      body = read_body(req, MAX_UPLOAD_SIZE)
       boundary = req.content_type.to_s[%r{\Amultipart/form-data;.*boundary="?([^";]+)}i, 1]
       return [body, nil, req.content_type] if boundary.nil?
 
-      file = WEBrick::HTTPUtils.parse_form_data(StringIO.new(body), boundary).values.find(&:filename)
+      # WEBrick misses the last boundary without a line break, which is optional
+      file = WEBrick::HTTPUtils.parse_form_data(StringIO.new(body << "\r\n"), boundary).values.find(&:filename)
       raise WEBrick::HTTPStatus::BadRequest, "no file in form" if file.nil?
 
       [file.to_s, file.filename, file["content-type"]]
-    end
-
-    def read_body(req)
-      raise WEBrick::HTTPStatus::RequestEntityTooLarge if req["Content-Length"].to_i > MAX_UPLOAD_SIZE
-
-      body = "".b
-      req.body do |chunk|
-        body << chunk
-        raise WEBrick::HTTPStatus::RequestEntityTooLarge if body.bytesize > MAX_UPLOAD_SIZE
-      end
-      body
     end
   end
 end

@@ -37,7 +37,7 @@ module RubyTAK
       event = event.root if event.is_a?(Ox::Document)
       payload = field(EVENT, encode_event(event))
       [MAGIC].pack("C") + varint(payload.bytesize) + payload
-    rescue Ox::Error => e
+    rescue Ox::Error, EncodingError => e
       raise Invalid, e.message
     end
 
@@ -65,8 +65,8 @@ module RubyTAK
       raise Invalid, "event has no point" if point.nil?
 
       result = "".b
-      STRINGS.each { |name, number| result << field(number, event[name]) if event[name] }
-      TIMES.each { |name, number| result << field(number, (Time.iso8601(event[name].to_s).to_r * 1000).to_i) }
+      STRINGS.each { |name, number| result << field(number, utf8(event[name])) if event[name] }
+      TIMES.each { |name, number| result << field(number, milliseconds(event[name].to_s)) }
       POINT.each { |name, number| result << field(number, Float(point[name])) }
       detail = event.nodes.grep(Ox::Element).find { it.name == "detail" }
       result << field(DETAIL, encode_detail(detail)) if detail
@@ -83,7 +83,7 @@ module RubyTAK
         result << typed if typed
         typed
       end
-      xml = rest.map { it.is_a?(String) ? it.encode(xml: :text) : Ox.dump(it, indent: -1) }.join
+      xml = rest.map { it.is_a?(String) ? utf8(it).encode(xml: :text) : utf8(Ox.dump(it, indent: -1)) }.join
       result << field(XML_DETAIL, xml) unless xml.strip.empty?
       result
     end
@@ -105,7 +105,7 @@ module RubyTAK
 
     def convert(text, type)
       case type
-      when :string then text unless text.empty?
+      when :string then utf8(text) unless text.empty?
       when :integer then text.to_i if text.match?(/\A\d{1,9}\z/)
       when :double then Float(text, exception: false)
       end
@@ -115,7 +115,7 @@ module RubyTAK
       attributes = STRINGS.filter_map { |name, number| [name, text(event[number])] if event[number] || %i[type uid how].include?(name) }
       attributes += TIMES.map { |name, number| [name, Time.at(0, integer(event[number]), :millisecond).utc.iso8601(3)] }
       point = POINT.map { |name, number| [name, double(event[number])] }
-      xml = %(<event version="2.0"#{attributes_xml(attributes)}><point#{attributes_xml(point)}/>)
+      xml = %(<?xml version="1.0" encoding="UTF-8"?>\n<event version="2.0"#{attributes_xml(attributes)}><point#{attributes_xml(point)}/>)
       xml << "<detail>#{decode_detail(fields(event[DETAIL]))}</detail>" if event[DETAIL]
       xml << "</event>"
     end
@@ -146,6 +146,18 @@ module RubyTAK
 
     def attributes_xml(attributes)
       attributes.map { |name, value| " #{name}=#{value.to_s.encode(xml: :attr).gsub("\n", "&#10;")}" }.join
+    end
+
+    def milliseconds(time)
+      value = (Time.iso8601(time).to_r * 1000).to_i
+      value.negative? ? raise(Invalid, "time is before 1970") : value
+    end
+
+    # Protobuf text has to be UTF-8, whatever the XML used
+    def utf8(text)
+      text = text.encode(Encoding::UTF_8) unless text.encoding == Encoding::BINARY
+      text = text.dup.force_encoding(Encoding::UTF_8)
+      text.valid_encoding? ? text : raise(Invalid, "text is not UTF-8")
     end
 
     def varint(value)

@@ -52,24 +52,15 @@ module RubyTAK
     end
 
     def cot_ssl_port=(value)
-      port = Integer(value)
-      raise ArgumentError, "cot_ssl_port must be between 1 and 65535" unless (1..65_535).cover?(port)
-
-      @cot_ssl_port = port
+      @cot_ssl_port = parse_port("cot_ssl_port", value)
     end
 
     def cert_enrollment_port=(value)
-      port = Integer(value)
-      raise ArgumentError, "cert_enrollment_port must be between 1 and 65535" unless (1..65_535).cover?(port)
-
-      @cert_enrollment_port = port
+      @cert_enrollment_port = parse_port("cert_enrollment_port", value)
     end
 
     def api_port=(value)
-      port = Integer(value)
-      raise ArgumentError, "api_port must be between 1 and 65535" unless (1..65_535).cover?(port)
-
-      @api_port = port
+      @api_port = parse_port("api_port", value)
     end
 
     def certs_dir
@@ -81,6 +72,13 @@ module RubyTAK
     end
 
     private
+
+    def parse_port(name, value)
+      port = Integer(value, exception: false)
+      raise ArgumentError, "#{name} must be between 1 and 65535" unless port&.between?(1, 65_535)
+
+      port
+    end
 
     def config_home
       @config_home ||= Pathname.new(xdg.config_home).join(subdirectory).tap(&:mkpath)

@@ -4,12 +4,18 @@ module RubyTAK
     end
 
     MAX_BUFFER_SIZE: Integer
+    MAX_LOGIN_SIZE: Integer
     MAX_OUTBOX_SIZE: Integer
+    MAX_POSITION_SIZE: Integer
+    MESSAGE_END: Regexp
     WRITE_TIMEOUT: Integer
 
     @socket: untyped
     @socket_mutex: Thread::Mutex
+    @connected_at: Time
     @buffer: String
+    @scanned: Integer
+    @closed: bool
     @outbox: Thread::Queue
     @outbox_size: Integer
     @outbox_mutex: Thread::Mutex
@@ -27,6 +33,8 @@ module RubyTAK
     attr_reader position: Message?
 
     def initialize: (untyped socket) -> void
+    def closed?: () -> bool
+    def waiting_to_authenticate_since?: (Time time) -> bool
     def authenticated?: () -> bool
     def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String]) -> void
     def readpartial: (Integer maxlen) -> String

@@ -3,6 +3,7 @@ module RubyTAK
     MAX_CONNECTIONS: Integer
     CONNECTION_TIMEOUT: Integer
     HANDSHAKE_TIMEOUT: Integer
+    LOGIN_TIMEOUT: Integer
 
     @port: Integer
     @clients: Set[Client]
@@ -25,6 +26,7 @@ module RubyTAK
     def start_https_server: (String name, HTTPSServer server) -> Thread
     def shutdown: () -> void
     def start_connection_watchdog: () -> Thread
+    def disconnect_idle_clients: (?Time now) -> void
     def accept_connection: (untyped socket) -> void
     def at_capacity?: () -> bool
     def ssl_context: () -> OpenSSL::SSL::SSLContext

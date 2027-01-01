@@ -32,6 +32,12 @@ class CLITest < Minitest::Test
     assert RubyTAK.configuration.protobuf
   end
 
+  def test_port_out_of_range_shows_an_error
+    output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server --port 70000]) } }.first
+
+    assert_match(/Error: .*between 1 and 65535/, output)
+  end
+
   def test_port_option_validates_integer
     RubyTAK::Server.stub :start, nil do
       output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server --port invalid]) } }.first

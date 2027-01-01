@@ -87,7 +87,7 @@ module RubyTAK
           exit 1
         end
       end
-    rescue OptionParser::ParseError, RubyTAK::Error, Errno::EADDRINUSE, Errno::EACCES => e
+    rescue OptionParser::ParseError, RubyTAK::Error, Configuration::ArgumentError, Errno::EADDRINUSE, Errno::EACCES => e
       puts "Error: #{e.message}"
       exit 1
     end

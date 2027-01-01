@@ -32,16 +32,16 @@ class EnrollmentServerTest < Minitest::Test
       response = get(port, "/nonexistent")
 
       assert_equal "404", response.code
-      assert_match(%r{ENROLL: GET /nonexistent}, @log_output.string)
+      assert_match(%r{ENROLL: GET "/nonexistent"}, @log_output.string)
     end
   end
 
-  def test_unknown_path_redacts_the_authorization_header
+  def test_unknown_path_logs_no_secrets_and_cannot_forge_log_lines
     with_enrollment_server do |_server, port|
-      get(port, "/nonexistent")
+      post(port, "/x%0AFORGED?password=secret", "secret")
 
-      assert_match(/"authorization" => \["\[REDACTED\]"\]/, @log_output.string)
-      refute_includes @log_output.string, Base64.strict_encode64("rubytak:password")
+      assert_includes @log_output.string, '"/x\nFORGED"'
+      refute_match(/^FORGED|secret|#{Base64.strict_encode64("rubytak:password")}/, @log_output.string)
     end
   end
 
@@ -126,6 +126,16 @@ class EnrollmentServerTest < Minitest::Test
       response = post(port, "/Marti/api/tls/signClient/v2?clientUid=test&version=2.12.3", "not a csr")
 
       assert_equal "400", response.code
+    end
+  end
+
+  def test_sign_client_v2_refuses_a_huge_body
+    with_enrollment_server do |_server, port|
+      response = post(port, "/Marti/api/tls/signClient/v2", "x" * (RubyTAK::EnrollmentServer::MAX_CSR_SIZE + 1))
+
+      assert_equal "413", response.code
+    rescue SystemCallError, OpenSSL::SSL::SSLError, EOFError
+      pass # the server hangs up rather than read the rest, which can beat the response
     end
   end
 

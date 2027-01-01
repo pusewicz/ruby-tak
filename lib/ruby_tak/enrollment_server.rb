@@ -5,6 +5,8 @@ require "json"
 
 module RubyTAK
   class EnrollmentServer < HTTPSServer
+    MAX_CSR_SIZE = 64 * 1024
+
     def initialize(logger: RubyTAK.logger, certificate_authority: CertificateAuthority.new)
       super(logger: logger)
       @certificate_authority = certificate_authority
@@ -24,7 +26,7 @@ module RubyTAK
     end
 
     def authenticate(req)
-      logger.info("ENROLL: #{req.request_method} #{req.path}?#{req.query_string} accept=#{req["Accept"].inspect}")
+      logger.info("ENROLL: #{req.request_method} #{req.path.inspect} accept=#{req["Accept"].inspect}")
       super
     end
 
@@ -37,9 +39,7 @@ module RubyTAK
     end
 
     def sign_client(req, res, username)
-      logger.debug("ENROLL: signClient/v2 content-type=#{req.content_type.inspect} body=#{req.body.inspect}")
-
-      signed_cert = @certificate_authority.sign_client_csr(req.body, username: username)
+      signed_cert = @certificate_authority.sign_client_csr(read_body(req, MAX_CSR_SIZE), username: username)
       signed_cert_der = Base64.strict_encode64(signed_cert.to_der)
       ca_der = Base64.strict_encode64(@certificate_authority.certificate.to_der)
       json = { signedCert: signed_cert_der, ca0: ca_der, ca1: ca_der }.to_json
@@ -63,18 +63,10 @@ module RubyTAK
       res.status = 400
     end
 
+    # Anyone can call this, so it logs nothing that might be secret or huge
     def handle_unknown(req, res)
-      logger.info(
-        "ENROLL: #{req.request_method} #{req.path}?#{req.query_string} " \
-        "headers=#{redact_authorization(req.header.to_h)} body=#{req.body.inspect}"
-      )
+      logger.info("ENROLL: #{req.request_method} #{req.path.inspect} is not supported")
       res.status = 404
-    end
-
-    def redact_authorization(headers)
-      return headers unless headers.key?("authorization")
-
-      headers.merge("authorization" => ["[REDACTED]"])
     end
   end
 end

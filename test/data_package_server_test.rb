@@ -75,6 +75,57 @@ class DataPackageServerTest < Minitest::Test
     end
   end
 
+  def test_same_file_from_two_users_has_two_descriptions
+    with_server do |packages|
+      packages.add(CONTENT, submitter: "someone", groups: %w[Red], name: "theirs.zip")
+      upload
+      request(Net::HTTP::Put, "/Marti/api/sync/metadata/#{HASH}/tool", body: "private")
+
+      assert_equal 0, search["resultCount"]
+      assert_equal "theirs.zip", packages.search("other", %w[Red]).first["name"]
+      assert_nil packages.find(HASH, "other", %w[Blue])
+    end
+  end
+
+  def test_upload_restores_a_file_whose_content_was_deleted
+    with_server do |packages|
+      upload
+      packages.path(HASH).delete
+
+      assert_equal 0, search["resultCount"]
+      upload
+
+      assert_equal CONTENT, request(Net::HTTP::Get, "/Marti/sync/content?hash=#{HASH}").body.b
+    end
+  end
+
+  def test_damaged_descriptions_do_not_break_searches
+    with_server do |packages|
+      upload
+      other = packages.path("0" * 64)
+      other.write("x")
+      other.sub_ext(".json").write("{")
+
+      assert_equal 1, search["resultCount"]
+    end
+  end
+
+  def test_odd_bytes_in_names_and_uids_are_cleaned
+    with_server do
+      response = request(Net::HTTP::Post, "/Marti/sync/upload?name=a%00b%FF.zip&creatorUid=%C3%A9%FF", body: CONTENT)
+
+      assert_equal({ "Name" => "ab_.zip", "CreatorUid" => "é_" }, JSON.parse(response.body).slice("Name", "CreatorUid"))
+      assert_equal 1, search["resultCount"]
+    end
+  end
+
+  def test_form_upload_without_a_final_line_break
+    with_server do
+      assert_equal "200", upload(ending: "").code
+      assert_equal CONTENT, request(Net::HTTP::Get, "/Marti/sync/content?hash=#{HASH}").body.b
+    end
+  end
+
   def test_rejects_bad_uploads
     with_server do
       path = "/Marti/sync/missionupload"
@@ -137,10 +188,10 @@ class DataPackageServerTest < Minitest::Test
     JSON.parse(request(Net::HTTP::Get, "/Marti/sync/search").body)
   end
 
-  def upload(filename: "a.zip")
+  def upload(filename: "a.zip", ending: "\r\n")
     query = URI.encode_www_form(hash: HASH, filename: filename, creatorUid: "ME")
     body = "--X\r\nContent-Disposition: form-data; name=\"assetfile\"; filename=\"b.zip\"\r\n" \
-           "Content-Type: application/x-zip-compressed\r\n\r\n".b + CONTENT + "\r\n--X--\r\n".b
+           "Content-Type: application/x-zip-compressed\r\n\r\n".b + CONTENT + "\r\n--X--#{ending}".b
     request(Net::HTTP::Post, "/Marti/sync/missionupload?#{query}", body: body, type: "multipart/form-data; boundary=X")
   end
 

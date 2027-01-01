@@ -38,8 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   own with `ruby_tak user add USERNAME` before upgrading a running server.
   Passwords are stored hashed.
 - Enrolled certificates carry the name of the user who logged in, whatever the
-  client asked for, and stop working when that user is removed. Devices enrolled
-  under a name that isn't an account must enroll again.
+  client asked for, and stop working when that user is removed. **Breaking:**
+  devices enrolled with an earlier version must enroll again. If strangers could
+  reach port `8446` while the built-in account existed, also regenerate the CA.
+- Failed logins are limited to 10 per address and minute, and clients get 15
+  seconds to authenticate.
+- The enrollment port no longer reads request bodies of any size into memory, or
+  writes passwords and request bodies to the log.
 - Private keys are created readable only by their owner.
 - The CoT port now requires authentication. Clients need a certificate signed by
   the RubyTAK CA (issued by enrollment) or a successful `<auth>` message before
@@ -52,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ruby_tak` command from an installed gem now runs; it used to exit
   silently. The library no longer loads Bundler, so an unrelated Gemfile in the
   current directory can't break it.
-- A slow client no longer delays delivery to the others. One that falls 4 MB
+- A slow client no longer delays delivery to the others. One that falls 32 MB
   behind is disconnected.
 - `SIGTERM` shuts the server down cleanly, and invalid options, missing
   certificates and ports in use print a message instead of a backtrace.

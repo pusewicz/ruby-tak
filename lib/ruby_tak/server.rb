@@ -10,6 +10,7 @@ module RubyTAK
     MAX_CONNECTIONS = 200
     CONNECTION_TIMEOUT = 300 # seconds
     HANDSHAKE_TIMEOUT = 10 # seconds
+    LOGIN_TIMEOUT = 15 # seconds
 
     attr_reader :logger
 
@@ -67,16 +68,21 @@ module RubyTAK
     def start_connection_watchdog
       Thread.start do
         loop do
-          sleep 30
-          now = Time.now
-          timed_out = @clients_mutex.synchronize do
-            @clients.select { |c| now - c.last_activity_at > CONNECTION_TIMEOUT }
-          end
-          timed_out.each do |c|
-            logger.warn("TIMEOUT: #{c.uid}")
-            handle_disconnect(c)
-          end
+          sleep 5
+          disconnect_idle_clients
         end
+      end
+    end
+
+    def disconnect_idle_clients(now = Time.now)
+      idle = @clients_mutex.synchronize do
+        @clients.select do |c|
+          now - c.last_activity_at > CONNECTION_TIMEOUT || c.waiting_to_authenticate_since?(now - LOGIN_TIMEOUT)
+        end
+      end
+      idle.each do |client|
+        logger.warn("TIMEOUT: #{client.uid}")
+        handle_disconnect(client)
       end
     end
 
@@ -194,7 +200,9 @@ module RubyTAK
     end
 
     def handle_data(client, data)
-      logger.debug("RECV: #{client.uid} #{data}")
+      return if client.closed? # by an earlier message
+
+      logger.debug { "RECV: #{client.uid} #{data.scrub.gsub(/password\s*=\s*("[^"]*"|'[^']*')/, "password=[REDACTED]")}" }
 
       message = Message.new(data)
 
@@ -239,6 +247,8 @@ module RubyTAK
 
       notice = Message.new(MessageBuilder.disconnected(position))
       peers.each { deliver(it, notice) }
+    rescue Ox::Error => e
+      logger.warn("Can't tell others that #{client.uid.inspect} left: #{e.message}")
     end
 
     def handle_event(client, message)
@@ -269,8 +279,9 @@ module RubyTAK
         c.shares_group?(client) && dests.any? { |dest| addressed_to?(c, dest) }
       end
       # A reconnected client may still have a dead connection. Clients are in
-      # connection order, so the newest one for each uid wins.
-      recipients = recipients.to_h { [it.uid, it] }.values
+      # connection order, so the newest one for each uid wins. Only among
+      # those of one user, or someone could take over messages by copying a uid.
+      recipients = recipients.to_h { [[it.username, it.uid], it] }.values
       logger.debug("MARTI: no connected recipient for #{dests} FROM #{client.uid}") if recipients.empty?
 
       recipients.each do |recipient|
@@ -309,8 +320,10 @@ module RubyTAK
       offer_protobuf = RubyTAK.configuration.protobuf && !client.authenticated? # only once per connection
       client.authenticate!(username: username, uid: uid, groups: Users.groups(username))
       deliver(client, Message.new(MessageBuilder.protocol_control("t-x-takp-v", "TakProtocolSupport", { version: 1 }))) if offer_protobuf
-      positions = peers_of(client).filter_map(&:position).reject(&:stale?)
-      positions.to_h { [it.attributes[:uid], it] }.each_value { deliver(client, it) }
+      peers_of(client).to_h { [it.uid, it] }.each_value do |peer|
+        position = peer.position
+        deliver(client, position) unless position.nil? || position.stale? || peer.closed?
+      end
     end
 
     # Negotiation is between the client and the server, so it is never relayed
@@ -334,7 +347,7 @@ module RubyTAK
 
       username, password, uid = message.cot.attributes.values_at(:username, :password, :uid)
 
-      if Users.authenticate?(username, password)
+      if Users.login?(username, password, client.remote_addr.to_s)
         logger.debug("AUTH: #{client.uid} -> #{username}@#{uid}")
         authenticated(client, username, uid)
       else

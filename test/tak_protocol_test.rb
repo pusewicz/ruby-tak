@@ -34,7 +34,7 @@ class TakProtocolTest < Minitest::Test
   end
 
   def test_decodes_the_reference
-    assert_equal REFERENCE_XML, TP.decode(REFERENCE)
+    assert_equal %(<?xml version="1.0" encoding="UTF-8"?>\n#{REFERENCE_XML}), TP.decode(REFERENCE)
   end
 
   def test_encodes_the_same_bytes_as_the_reference
@@ -65,7 +65,8 @@ class TakProtocolTest < Minitest::Test
   end
 
   def test_rejects_events_that_cannot_be_encoded
-    ["<event", "<event/>", event(time: "now"), event(point: '<point lat="north"/>')].each do |xml|
+    ["<event", "<event/>", event(time: "now"), event(time: "1969-01-01T00:00:00Z"),
+     event("<a>\xFF</a>"), event(%(é<b>\xFF</b>).b), event(point: '<point lat="north"/>')].each do |xml|
       assert_raises(TP::Invalid, xml) { TP.encode(xml) }
     end
   end

@@ -5,10 +5,14 @@ module RubyTAK
 
     DEFAULT_GROUP: String
     USERNAME: Regexp
+    LOGINS: Logins
     PBKDF2_ITERATIONS: Integer
     NO_USER: Hash[String, String]
 
     def self?.authenticate?: (String? username, String? password) -> bool
+    def self?.login?: (String? username, String? password, String address) -> bool
+    def self?.record_certificate: (String username, Integer | OpenSSL::BN serial, Time expires_at) -> void
+    def self?.certificate?: (String username, Integer | OpenSSL::BN serial) -> bool
     def self?.exist?: (String? username) -> bool
     def self?.groups: (String? username) -> Array[String]
     def self?.add: (String? username, String? password, ?groups: Array[String]) -> void
@@ -16,11 +20,10 @@ module RubyTAK
     def self?.change_groups: (String? username, Array[String] groups) -> void
     def self?.remove: (String? username) -> void
     def self?.all: () -> Hash[String, untyped]
-    def self?.fetch: (String? username) -> Hash[String, untyped]
-    def self?.update: (String? username, Hash[String, untyped] changes) -> void
+    def self?.change: (String? username) { (Hash[String, untyped]) -> Hash[String, untyped] } -> void
+    def self?.edit: () { (Hash[String, untyped]) -> Hash[String, untyped] } -> void
     def self?.credentials: (String? password) -> Hash[String, String]
     def self?.digest: (String password, String salt) -> String
     def self?.normalize: (Array[String] groups) -> Array[String]
-    def self?.save: (Hash[String, untyped] users) -> void
   end
 end

@@ -1,5 +1,7 @@
 module RubyTAK
   class EnrollmentServer < HTTPSServer
+    MAX_CSR_SIZE: Integer
+
     @certificate_authority: CertificateAuthority
 
     def initialize: (?logger: ::Logger, ?certificate_authority: CertificateAuthority) -> void
@@ -12,6 +14,5 @@ module RubyTAK
     def tls_config: (WEBrick::HTTPRequest _req, WEBrick::HTTPResponse res) -> void
     def sign_client: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
     def handle_unknown: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) -> void
-    def redact_authorization: (Hash[String, untyped] headers) -> Hash[String, untyped]
   end
 end

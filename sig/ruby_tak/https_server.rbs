@@ -27,5 +27,6 @@ module RubyTAK
     def options: () -> Hash[Symbol, untyped]
     def with_auth: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) { (String) -> void } -> void
     def authenticate: (WEBrick::HTTPRequest req) -> String?
+    def read_body: (WEBrick::HTTPRequest req, Integer limit) -> String
   end
 end

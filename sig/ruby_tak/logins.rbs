@@ -1,0 +1,15 @@
+module RubyTAK
+  class Logins
+    MAX_FAILURES: Integer
+    WINDOW: Integer
+    MAX_REMEMBERED: Integer
+
+    @mutex: Thread::Mutex
+    @failures: Hash[String, Array[Time]]
+    @key: String
+    @remembered: Hash[String, bool]
+
+    def initialize: () -> void
+    def check: (String address, *String? fingerprint) { () -> bool } -> bool
+  end
+end

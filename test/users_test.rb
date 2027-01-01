@@ -25,6 +25,27 @@ class UsersTest < Minitest::Test
     end
   end
 
+  def test_changes_made_at_the_same_time_are_all_kept
+    with_users do |users|
+      names = (1..8).map { "user#{it}" }
+      names.map { |name| Thread.new { users.add(name, "pw") } }.each(&:join)
+
+      assert_equal names, users.all.keys.sort
+    end
+  end
+
+  def test_login_stops_accepting_a_password_once_it_is_changed
+    with_users do |users|
+      users.add("alice", "old")
+
+      assert users.login?("alice", "old", "192.0.2.1")
+      users.change_password("alice", "new")
+
+      refute users.login?("alice", "old", "192.0.2.1")
+      refute users.login?("alice", nil, "192.0.2.1")
+    end
+  end
+
   def test_there_are_no_users_by_default
     with_users { |users| assert_empty users.all }
   end

@@ -16,43 +16,49 @@ module RubyTAK
       @mutex = Mutex.new
     end
 
-    # Returns the description of the stored package
+    # Returns the description of the stored package. Everyone who uploads the same
+    # file has a description of their own.
     def add(content, submitter:, groups:, **details)
       hash = Digest::SHA256.hexdigest(content)
-
       @mutex.synchronize do
-        existing = read(hash)
-        next save(existing.merge("groups" => existing["groups"] | groups)) if existing
-
-        SecureFile.write(path(hash), content)
-        save({
-               "hash" => hash,
-               "name" => safe_name(details[:name]),
-               "mime_type" => details[:mime_type].to_s[MIME_TYPE] || "application/octet-stream",
-               "size" => content.bytesize,
-               "creator_uid" => details[:creator_uid],
-               "submitter" => submitter,
-               "submitted_at" => Time.now.utc.iso8601(3),
-               "tool" => "public",
-               "groups" => groups
-             })
+        SecureFile.write(path(hash), content) unless path(hash).exist?
+        package = {
+          "hash" => hash,
+          "name" => safe_name(details[:name]),
+          "mime_type" => details[:mime_type].to_s[MIME_TYPE] || "application/octet-stream",
+          "size" => content.bytesize,
+          "creator_uid" => utf8(details[:creator_uid]),
+          "submitter" => submitter,
+          "submitted_at" => Time.now.utc.iso8601(3),
+          "tool" => "public",
+          "groups" => groups
+        }
+        save(hash, read(hash).merge(submitter => package))
+        package
       end
     end
 
     # A private package is left out of searches, but anyone in its groups who was
     # sent the hash can get it. That is how clients send a file to one contact.
-    def find(hash, groups:)
-      package = read(hash)
-      package if package && package["groups"].intersect?(groups)
+    def find(hash, username, groups)
+      packages = read(hash)
+      packages[username] || packages.values.find { it["groups"].intersect?(groups) }
     end
 
-    def search(groups:)
-      packages = Dir.glob(@directory.join("*.json").to_s).filter_map { find(File.basename(it, ".json"), groups: groups) }
-      packages.select { it["tool"] == "public" }.sort_by { it["submitted_at"] }
+    def search(username, groups)
+      hashes = Dir.glob(@directory.join("*.json").to_s).map { File.basename(it, ".json") }
+      found = hashes.filter_map do |hash|
+        packages = read(hash).select { |_, package| package["tool"] == "public" }
+        packages[username] || packages.values.find { it["groups"].intersect?(groups) }
+      end
+      found.sort_by { it["submitted_at"] }
     end
 
-    def change_tool(hash, tool)
-      @mutex.synchronize { save(read(hash).to_h.merge("tool" => tool)) }
+    def change_tool(hash, username, tool)
+      @mutex.synchronize do
+        packages = read(hash)
+        save(hash, packages.merge(username => packages.fetch(username).merge("tool" => tool)))
+      end
     end
 
     def path(hash)
@@ -61,21 +67,28 @@ module RubyTAK
 
     private
 
+    # Returns the descriptions by submitter. Empty if there is no such file.
     def read(hash)
-      return unless HASH.match?(hash.to_s)
+      return {} unless HASH.match?(hash.to_s)
 
-      file = @directory.join("#{hash.to_s.downcase}.json")
-      JSON.parse(file.read) if file.exist?
+      hash = hash.to_s.downcase
+      file = @directory.join("#{hash}.json")
+      file.exist? && path(hash).exist? ? JSON.parse(file.read(encoding: Encoding::UTF_8)) : {}
+    rescue JSON::ParserError => e
+      RubyTAK.logger.error("#{file} is not valid: #{e.message}")
+      {}
     end
 
-    def save(package)
-      SecureFile.write(@directory.join("#{package["hash"]}.json"), JSON.generate(package))
-      package
+    def save(hash, packages)
+      SecureFile.write(@directory.join("#{hash}.json"), JSON.generate(packages))
+    end
+
+    def utf8(text)
+      text.to_s.dup.force_encoding(Encoding::UTF_8).scrub("_")
     end
 
     def safe_name(name)
-      base = File.basename(name.to_s.dup.force_encoding(Encoding::UTF_8).scrub("_").tr("\\", "/"))
-      base = base.gsub(/[^\w .()+@-]/, "_")
+      base = File.basename(utf8(name).tr("\\", "/").delete("\0")).gsub(/[^\w .()+@-]/, "_")
       base.empty? ? "package.zip" : base
     end
   end

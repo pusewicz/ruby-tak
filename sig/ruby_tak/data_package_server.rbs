@@ -29,6 +29,5 @@ module RubyTAK
     def store: (WEBrick::HTTPRequest req, String username) -> DataPackages::package
     def params: (WEBrick::HTTPRequest req) -> Hash[String, String]
     def read_upload: (WEBrick::HTTPRequest req) -> [String, String?, String?]
-    def read_body: (WEBrick::HTTPRequest req) -> String
   end
 end

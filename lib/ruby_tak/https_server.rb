@@ -71,10 +71,22 @@ module RubyTAK
     def authenticate(req)
       encoded = req["Authorization"].to_s.delete_prefix("Basic ")
       username, password = Base64.decode64(encoded).split(":", 2)
-      return username if Users.authenticate?(username, password)
+      return username if Users.login?(username, password, req.peeraddr.last)
 
-      logger.warn("AUTH FAILED #{username.inspect} for #{req.path}")
+      logger.warn("AUTH FAILED #{username.inspect} for #{req.path.inspect}")
       nil
+    end
+
+    # Reads the body in pieces, so that a huge one is refused before it fills the memory
+    def read_body(req, limit)
+      raise WEBrick::HTTPStatus::RequestEntityTooLarge if req["Content-Length"].to_i > limit
+
+      body = "".b
+      req.body do |chunk|
+        body << chunk
+        raise WEBrick::HTTPStatus::RequestEntityTooLarge if body.bytesize > limit
+      end
+      body
     end
   end
 end
