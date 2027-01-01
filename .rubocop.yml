@@ -48,5 +48,8 @@ Metrics/PerceivedComplexity:
 Metrics/ClassLength:
   Enabled: false
 
+Metrics/ModuleLength:
+  Enabled: false
+
 Minitest/MultipleAssertions:
   Max: 5

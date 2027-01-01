@@ -55,7 +55,7 @@ module RubyTAK
 
     def all
       path = RubyTAK.configuration.users_path
-      path.exist? ? JSON.parse(path.read) : {}
+      path.exist? ? JSON.parse(path.read(encoding: Encoding::UTF_8)) : {}
     rescue JSON::ParserError => e
       raise InvalidUser, "#{path} is not valid: #{e.message}"
     end

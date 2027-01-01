@@ -16,6 +16,7 @@ module RubyTAK
     end
 
     @parsed_message: untyped
+    @to_protobuf: String?
 
     def initialize: (*untyped) -> void
 
@@ -34,6 +35,8 @@ module RubyTAK
     def cot: () -> untyped
     def group: () -> untyped
     def ident?: () -> bool
+    def to_protobuf: () -> String
+    def requested_protocol: () -> String?
     def to_xml: () -> String
 
     private

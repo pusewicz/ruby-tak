@@ -18,6 +18,7 @@ module RubyTAK
     attr_accessor server_key: String
     attr_accessor server_p12: String
     attr_accessor hostname: String
+    attr_accessor protobuf: bool
 
     def initialize: (?Hash[String, String] env) -> void
     def ca_crt_path: () -> Pathname

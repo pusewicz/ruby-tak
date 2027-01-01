@@ -30,16 +30,28 @@ module RubyTAK
               time: now,
               start: now,
               stale: (now + 180)
-            }, detail_elements: { "link" => link })
+            }, detail: { "link" => link })
     end
 
-    # detail holds the attributes of <detail>, detail_elements its children by name
-    def initialize(attributes = {}, tag: "event", point: nil, detail: nil, detail_elements: {})
-      @attributes = attributes
+    # Negotiates the TAK Protocol, see TakProtocol. The element is TakProtocolSupport
+    # to offer it or TakResponse to answer a client that asked for it.
+    def self.protocol_control(type, element, attributes, now = Time.now.utc)
+      build({
+              uid: "protouid",
+              type: type,
+              how: "m-g",
+              time: now,
+              start: now,
+              stale: (now + 60)
+            }, detail: { "TakControl" => { element => attributes } })
+    end
+
+    # In detail, a nested hash is a child element and anything else an attribute
+    def initialize(attributes = nil, tag: "event", point: nil, detail: nil)
+      @attributes = attributes || {}
       @tag = tag
       @point = point || { lat: 0, lon: 0, hae: 0, ce: 9_999_999, le: 9_999_999 }
       @detail = detail || {}
-      @detail_elements = detail_elements
     end
 
     def to_xml
@@ -56,15 +68,15 @@ module RubyTAK
       end).strip
     end
 
-    def self.build(attributes = {}, tag: "event", point: nil, detail: nil, detail_elements: {})
-      new(attributes, tag:, point:, detail:, detail_elements:).to_xml
+    def self.build(attributes = nil, tag: "event", point: nil, detail: nil)
+      new(attributes, tag:, point:, detail:).to_xml
     end
 
     private
 
     def build_element(name, attributes)
       Ox::Element.new(name).tap do |e|
-        attributes.each { |k, v| e[k] = v }
+        attributes.each { |k, v| v.is_a?(Hash) ? e << build_element(k, v) : e[k] = v }
       end
     end
 
@@ -73,9 +85,7 @@ module RubyTAK
     end
 
     def build_detail
-      build_element("detail", @detail).tap do |e|
-        @detail_elements.each { |name, attributes| e << build_element(name, attributes) }
-      end
+      build_element("detail", @detail)
     end
 
     def ox_document
@@ -92,7 +102,7 @@ module RubyTAK
         yield e if block_given?
 
         e << build_point unless @point.empty?
-        e << build_detail unless @detail.empty? && @detail_elements.empty?
+        e << build_detail unless @detail.empty?
       end
     end
 

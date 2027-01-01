@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ruby_tak server --protobuf` (or `TAK_PROTOBUF=1`) offers clients version 1 of
+  the TAK Protocol, which takes about half the bandwidth of XML. It is off by
+  default because it has not been tested with a real device yet.
 - Clients can share data packages and other files through a new HTTPS API on
   port `8443` (`API_PORT`). Files are visible to users who share a group with
   the uploader.
@@ -44,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Regenerated CA certificates get a new serial number. The macOS keychain can
+  refuse a second CA with the same name and serial.
 - The `ruby_tak` command from an installed gem now runs; it used to exit
   silently. The library no longer loads Bundler, so an unrelated Gemfile in the
   current directory can't break it.

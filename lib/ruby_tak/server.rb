@@ -237,7 +237,7 @@ module RubyTAK
       peers = peers_of(client)
       return if peers.any? { it.uid == client.uid } # already back on a new connection
 
-      notice = MessageBuilder.disconnected(position)
+      notice = Message.new(MessageBuilder.disconnected(position))
       peers.each { deliver(it, notice) }
     end
 
@@ -249,6 +249,8 @@ module RubyTAK
       else
         logger.debug("EVENT: #{client.uid} -> #{message}")
       end
+      return handle_protocol(client, message) if message.attributes[:type].to_s.start_with?("t-x-takp-")
+
       client.user = message if message.ident?
       client.track(message)
 
@@ -273,7 +275,7 @@ module RubyTAK
 
       recipients.each do |recipient|
         logger.debug("SEND: MARTI: #{recipient.uid} <- #{message} FROM #{client.uid}")
-        deliver(recipient, message.to_s)
+        deliver(recipient, message)
       end
     end
 
@@ -295,6 +297,8 @@ module RubyTAK
 
     def deliver(client, message)
       client.deliver(message)
+    rescue TakProtocol::Invalid => e
+      logger.debug("SKIPPED: #{client.uid} can't be sent #{message}: #{e.message}")
     rescue Client::TooSlow
       logger.warn("TOO SLOW: #{client.uid}")
       # Closing waits for the write in progress, which must not hold up the sender
@@ -302,9 +306,22 @@ module RubyTAK
     end
 
     def authenticated(client, username, uid = nil)
+      offer_protobuf = RubyTAK.configuration.protobuf && !client.authenticated? # only once per connection
       client.authenticate!(username: username, uid: uid, groups: Users.groups(username))
+      deliver(client, Message.new(MessageBuilder.protocol_control("t-x-takp-v", "TakProtocolSupport", { version: 1 }))) if offer_protobuf
       positions = peers_of(client).filter_map(&:position).reject(&:stale?)
       positions.to_h { [it.attributes[:uid], it] }.each_value { deliver(client, it) }
+    end
+
+    # Negotiation is between the client and the server, so it is never relayed
+    def handle_protocol(client, message)
+      version = message.requested_protocol
+      return if version.nil?
+
+      accepted = RubyTAK.configuration.protobuf && version == "1"
+      logger.debug("PROTOCOL: #{client.uid} asked for version #{version}, accepted: #{accepted}")
+      response = Message.new(MessageBuilder.protocol_control("t-x-takp-r", "TakResponse", { status: accepted }))
+      accepted ? client.switch_to_protobuf(response) : deliver(client, response)
     end
 
     def handle_auth(client, message)
@@ -328,14 +345,13 @@ module RubyTAK
 
     def handle_ping(client, _ping)
       logger.debug("PONG: #{client.uid}")
-      deliver(client, MessageBuilder.pong.to_s)
+      deliver(client, Message.new(MessageBuilder.pong))
     end
 
     def broadcast(message, source_client)
-      data = message.to_s
-      logger.debug "BROADCAST: #{source_client.uid} -> #{data}"
+      logger.debug "BROADCAST: #{source_client.uid} -> #{message}"
 
-      peers_of(source_client).each { deliver(it, data) }
+      peers_of(source_client).each { deliver(it, message) }
     end
   end
 end

@@ -67,8 +67,8 @@ module RubyTAK
 
     def subject_for(username, requested)
       name = OpenSSL::X509::Name.new
-      name.add_entry("CN", username)
       requested.to_a.each { |type, value| name.add_entry(type.to_s, value.to_s) unless type == "CN" }
+      name.add_entry("CN", username) # last, where iTAK puts it
       name
     end
 

@@ -11,6 +11,7 @@ module Ox
   end
 
   def self.parse: (String xml) -> untyped
+  def self.load: (String xml, **untyped options) -> untyped
   def self.dump: (untyped obj, **untyped options) -> String
 
   class Node

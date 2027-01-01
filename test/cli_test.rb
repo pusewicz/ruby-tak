@@ -25,6 +25,13 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_protobuf_option
+    refute RubyTAK.configuration.protobuf
+    RubyTAK::Server.stub(:start, nil) { @cli.run(%w[server --protobuf]) }
+
+    assert RubyTAK.configuration.protobuf
+  end
+
   def test_port_option_validates_integer
     RubyTAK::Server.stub :start, nil do
       output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server --port invalid]) } }.first

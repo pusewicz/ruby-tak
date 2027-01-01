@@ -16,6 +16,10 @@ module RubyTAK
           opts.on("-p", "--port PORT", Integer, "Port to listen on") do |port|
             options[:port] = port
           end
+
+          opts.on("--protobuf", "Offer clients the more compact TAK Protocol version 1 (experimental)") do
+            RubyTAK.configuration.protobuf = true
+          end
         end,
         "certificate" => OptionParser.new do |opts|
           opts.banner = "Usage: ruby_tak certificate <ca|server> [options]"
@@ -139,7 +143,9 @@ module RubyTAK
       # Create certificate
       cert = OpenSSL::X509::Certificate.new
       cert.version = 2
-      cert.serial = 1
+      # The macOS keychain identifies certificates by issuer and serial, and won't
+      # add a regenerated CA next to an old one unless the serial differs
+      cert.serial = OpenSSL::BN.rand(64).to_i
       cert.subject = OpenSSL::X509::Name.parse("/CN=RubyTAK CA/O=RubyTAK/C=US")
       cert.issuer = cert.subject # self-signed
       cert.public_key = key.public_key

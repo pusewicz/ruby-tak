@@ -8,7 +8,7 @@ module RubyTAK
     class ArgumentError < ::ArgumentError; end
 
     attr_reader :cot_ssl_port, :cert_enrollment_port, :api_port
-    attr_accessor :ca_crt, :ca_key, :server_crt, :server_key, :server_p12, :hostname
+    attr_accessor :ca_crt, :ca_key, :server_crt, :server_key, :server_p12, :hostname, :protobuf
 
     def initialize(env = ENV.to_h)
       @ca_crt = "#{subdirectory}-ca.crt"
@@ -17,6 +17,7 @@ module RubyTAK
       @server_key = "#{subdirectory}-server.key"
       @server_p12 = "#{subdirectory}-server.p12"
       @hostname = Socket.gethostname
+      @protobuf = env["TAK_PROTOBUF"] == "1"
       self.cot_ssl_port = env.fetch("PORT", 8089)
       self.cert_enrollment_port = env.fetch("ENROLLMENT_PORT", 8446)
       self.api_port = env.fetch("API_PORT", 8443)
