@@ -35,7 +35,12 @@ module RubyTAK
     def send_to_dests: (Client client, Message message) -> void
     def addressed_to?: (Client client, Hash[Symbol, String] dest) -> bool
     def authenticated_clients: () -> Array[Client]
-    def deliver: (Client client, String data) -> void
+    def peers_of: (Client client) -> Array[Client]
+    def deliver: (Client client, String message) -> void
+    def authenticated: (Client client, String? username, ?String? uid) -> void
+    def close: (Client client) -> void
+    def announce_disconnect: (Client client) -> void
+    def start_writer: (Client client) -> Thread
     def handle_auth: (Client client, Message message) -> void
     def handle_ping: (Client client, Message _ping) -> void
     def broadcast: (Message message, Client source_client) -> void

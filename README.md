@@ -23,6 +23,11 @@ are `user password`, `user groups`, `user remove` and `user list`.
 Removing a user also stops their client certificates from working. Changing a
 password does not: certificates issued earlier stay valid until they expire.
 
+Users only see and message people they share a group with. Everyone starts in
+the same one. To separate them, run for example `ruby_tak user groups alice Red`,
+or name the groups when adding: `ruby_tak user add alice Red`. This is unrelated
+to the team color users pick in their app.
+
 ## Trusting the certificate
 
 RubyTAK signs its own certificates — there's no public CA — so each client

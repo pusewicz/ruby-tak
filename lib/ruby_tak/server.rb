@@ -57,8 +57,9 @@ module RubyTAK
 
     def shutdown
       logger.info("Shutting down...")
-      clients_to_close = @clients_mutex.synchronize { @clients.to_a }
-      clients_to_close.each { |client| handle_disconnect(client) }
+      # Forget everyone first, so that nobody is told about the others leaving
+      clients_to_close = @clients_mutex.synchronize { @clients.to_a.tap { @clients.clear } }
+      clients_to_close.each { |client| close(client) }
       @enrollment_server.shutdown
       @server.close
     end
@@ -74,11 +75,6 @@ module RubyTAK
           timed_out.each do |c|
             logger.warn("TIMEOUT: #{c.uid}")
             handle_disconnect(c)
-            begin
-              c.close
-            rescue StandardError
-              nil
-            end
           end
         end
       end
@@ -156,12 +152,13 @@ module RubyTAK
       end
 
       client = Client.new(socket)
-      client.authenticate!(username: username) if username
       client_count = @clients_mutex.synchronize do
         @clients << client
         @clients.size
       end
       logger.debug("Client count: #{client_count}")
+      authenticated(client, username) if username
+      start_writer(client)
       Thread.start(client) do |c|
         logger.debug("ACCEPT: #{c.uid}")
         loop do
@@ -169,12 +166,8 @@ module RubyTAK
           c.touch
           messages = c.extract_messages(data)
           messages.each { |msg| handle_data(c, msg) }
-        rescue EOFError
-          logger.debug("Client disconnected (EOF): #{c.uid}")
-          handle_disconnect(c)
-          Thread.exit
-        rescue IOError, Errno::ECONNRESET
-          logger.debug("Client disconnected: #{c.uid}")
+        rescue IOError, SystemCallError, OpenSSL::SSL::SSLError => e
+          logger.debug("Client disconnected: #{c.uid} #{e.class}")
           handle_disconnect(c)
           Thread.exit
         rescue StandardError => e
@@ -183,6 +176,15 @@ module RubyTAK
           handle_disconnect(c)
           Thread.exit
         end
+      end
+    end
+
+    def start_writer(client)
+      Thread.start do
+        client.run_writer
+      rescue IOError, SystemCallError, OpenSSL::SSL::SSLError, Timeout::Error => e
+        logger.debug("Write failed to #{client.uid}: #{e.class}")
+        handle_disconnect(client)
       end
     end
 
@@ -213,11 +215,25 @@ module RubyTAK
 
       logger.info("DISCONNECT: #{client.uid}")
       logger.debug("Client count: #{client_count}")
-      begin
-        client.close
-      rescue StandardError
-        nil
-      end
+      close(client)
+      announce_disconnect(client)
+    end
+
+    def close(client)
+      client.close
+    rescue StandardError
+      nil
+    end
+
+    def announce_disconnect(client)
+      position = client.position
+      return if position.nil?
+
+      peers = peers_of(client)
+      return if peers.any? { it.uid == client.uid } # already back on a new connection
+
+      notice = MessageBuilder.disconnected(position)
+      peers.each { deliver(it, notice) }
     end
 
     def handle_event(client, message)
@@ -229,6 +245,7 @@ module RubyTAK
         logger.debug("EVENT: #{client.uid} -> #{message}")
       end
       client.user = message if message.ident?
+      client.track(message)
 
       return handle_ping(client, message) if message.ping?
 
@@ -241,7 +258,9 @@ module RubyTAK
 
     def send_to_dests(client, message)
       dests = message.marti_dests
-      recipients = authenticated_clients.select { |c| dests.any? { |dest| addressed_to?(c, dest) } }
+      recipients = authenticated_clients.select do |c|
+        c.shares_group?(client) && dests.any? { |dest| addressed_to?(c, dest) }
+      end
       # A reconnected client may still have a dead connection. Clients are in
       # connection order, so the newest one for each uid wins.
       recipients = recipients.to_h { [it.uid, it] }.values
@@ -264,11 +283,23 @@ module RubyTAK
       @clients_mutex.synchronize { @clients.select(&:authenticated?).to_a }
     end
 
-    def deliver(client, data)
-      client.write(data)
-    rescue IOError, SystemCallError, OpenSSL::SSL::SSLError, Timeout::Error => e
-      logger.debug("Write failed to #{client.uid}: #{e.class}")
-      handle_disconnect(client)
+    # The other clients that may see this client, and that it may see
+    def peers_of(client)
+      authenticated_clients.select { it != client && it.shares_group?(client) }
+    end
+
+    def deliver(client, message)
+      client.deliver(message)
+    rescue Client::TooSlow
+      logger.warn("TOO SLOW: #{client.uid}")
+      # Closing waits for the write in progress, which must not hold up the sender
+      Thread.start { handle_disconnect(client) }
+    end
+
+    def authenticated(client, username, uid = nil)
+      client.authenticate!(username: username, uid: uid, groups: Users.groups(username))
+      positions = peers_of(client).filter_map(&:position).reject(&:stale?)
+      positions.to_h { [it.attributes[:uid], it] }.each_value { deliver(client, it) }
     end
 
     def handle_auth(client, message)
@@ -276,7 +307,6 @@ module RubyTAK
       if message.cot.nil?
         logger.error("AUTH: #{client.uid} -> FAILED, malformed auth message (no cot)")
         handle_disconnect(client)
-        client.close
         return
       end
 
@@ -284,11 +314,10 @@ module RubyTAK
 
       if Users.authenticate?(username, password)
         logger.debug("AUTH: #{client.uid} -> #{username}@#{uid}")
-        client.authenticate!(username: username, uid: uid)
+        authenticated(client, username, uid)
       else
         logger.error("AUTH: #{client.uid} -> #{username} FAILED, incorrect username or password")
         handle_disconnect(client)
-        client.close
       end
     end
 
@@ -301,9 +330,7 @@ module RubyTAK
       data = message.to_s
       logger.debug "BROADCAST: #{source_client.uid} -> #{data}"
 
-      authenticated_clients.each do |client|
-        deliver(client, data) unless client == source_client
-      end
+      peers_of(source_client).each { deliver(it, data) }
     end
   end
 end

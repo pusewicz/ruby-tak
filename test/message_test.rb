@@ -65,4 +65,12 @@ class MessageTest < Minitest::Test
     assert_equal "error", message.name
     assert_match(/invalid format/, message.attributes[:error])
   end
+
+  def test_stale
+    now = Time.utc(2027, 1, 1)
+
+    assert RubyTAK::Message.new('<event stale="2026-12-31T23:59:59Z"/>').stale?(now)
+    refute RubyTAK::Message.new('<event stale="2027-01-01T00:00:01.5Z"/>').stale?(now)
+    assert RubyTAK::Message.new('<event stale="soon"/>').stale?(now)
+  end
 end

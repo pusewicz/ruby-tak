@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "securerandom"
+require "time"
+
 module RubyTAK
   class MessageBuilder
     def self.pong(now = Time.now.utc)
@@ -17,11 +20,26 @@ module RubyTAK
             })
     end
 
-    def initialize(attributes = {}, tag: "event", point: nil, detail: nil)
+    # Tells clients to remove the contact that left
+    def self.disconnected(position, now = Time.now.utc)
+      link = { uid: position.attributes[:uid], type: position.attributes[:type], relation: "p-p" }
+      build({
+              uid: SecureRandom.uuid,
+              type: "t-x-d-d",
+              how: "h-g-i-g-o",
+              time: now,
+              start: now,
+              stale: (now + 180)
+            }, detail_elements: { "link" => link })
+    end
+
+    # detail holds the attributes of <detail>, detail_elements its children by name
+    def initialize(attributes = {}, tag: "event", point: nil, detail: nil, detail_elements: {})
       @attributes = attributes
       @tag = tag
       @point = point || { lat: 0, lon: 0, hae: 0, ce: 9_999_999, le: 9_999_999 }
       @detail = detail || {}
+      @detail_elements = detail_elements
     end
 
     def to_xml
@@ -38,8 +56,8 @@ module RubyTAK
       end).strip
     end
 
-    def self.build(attributes = {}, tag: "event", point: nil, detail: nil)
-      new(attributes, tag:, point:, detail:).to_xml
+    def self.build(attributes = {}, tag: "event", point: nil, detail: nil, detail_elements: {})
+      new(attributes, tag:, point:, detail:, detail_elements:).to_xml
     end
 
     private
@@ -55,7 +73,9 @@ module RubyTAK
     end
 
     def build_detail
-      build_element("detail", @detail)
+      build_element("detail", @detail).tap do |e|
+        @detail_elements.each { |name, attributes| e << build_element(name, attributes) }
+      end
     end
 
     def ox_document
@@ -72,7 +92,7 @@ module RubyTAK
         yield e if block_given?
 
         e << build_point unless @point.empty?
-        e << build_detail unless @detail.empty?
+        e << build_detail unless @detail.empty? && @detail_elements.empty?
       end
     end
 

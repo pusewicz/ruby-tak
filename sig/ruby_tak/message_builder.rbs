@@ -6,17 +6,19 @@ module RubyTAK
     @tag: String
     @point: attributes
     @detail: attributes
+    @detail_elements: Hash[String, attributes]
 
     def self.pong: (?Time now) -> String
+    def self.disconnected: (Message position, ?Time now) -> String
 
     # `rbs/test` cannot model `build({sym: ...})`: `RBS::Test::TypeCheck#zip_args`
     # reads a trailing Symbol-keyed positional Hash as the keyword arguments when
     # the method type declares any keyword, so the call is rejected. `.pong` and
     # `#initialize` are still verified at runtime.
     %a{rbs:test:skip}
-    def self.build: (?attributes attributes, ?tag: String, ?point: attributes?, ?detail: attributes?) -> String
+    def self.build: (?attributes attributes, ?tag: String, ?point: attributes?, ?detail: attributes?, ?detail_elements: Hash[String, attributes]) -> String
 
-    def initialize: (?attributes attributes, ?tag: String, ?point: attributes?, ?detail: attributes?) -> void
+    def initialize: (?attributes attributes, ?tag: String, ?point: attributes?, ?detail: attributes?, ?detail_elements: Hash[String, attributes]) -> void
     def to_xml: () -> String
 
     private
