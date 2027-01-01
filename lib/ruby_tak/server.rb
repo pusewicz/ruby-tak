@@ -33,6 +33,7 @@ module RubyTAK
     # https://stackoverflow.com/questions/29858113/unable-to-make-socket-accept-non-blocking-ruby-2-2
     def start
       ssl_context
+      logger.warn("There are no users yet. Add one with: ruby_tak user add USERNAME") if Users.all.empty?
       start_connection_watchdog
       enrollment_thread = start_enrollment_server
       enrollment_thread.report_on_exception = false
@@ -119,7 +120,7 @@ module RubyTAK
         end
 
         # VERIFY_PEER fails the handshake on a bad certificate, so one that is present is valid
-        handle_accept(ssl_socket, authenticated: !ssl_socket.peer_cert.nil?)
+        handle_accept(ssl_socket, username: CertificateAuthority.username(ssl_socket.peer_cert))
       end
     end
 
@@ -147,14 +148,15 @@ module RubyTAK
       end
     end
 
-    def handle_accept(socket, authenticated: false)
+    def handle_accept(socket, username: nil)
       if at_capacity?
         logger.warn("MAX_CONNECTIONS reached, rejecting connection")
         socket.close
         return
       end
 
-      client = Client.new(socket, authenticated: authenticated)
+      client = Client.new(socket)
+      client.authenticate!(username: username) if username
       client_count = @clients_mutex.synchronize do
         @clients << client
         @clients.size

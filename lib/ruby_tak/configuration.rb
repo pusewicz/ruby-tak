@@ -41,6 +41,10 @@ module RubyTAK
       certs_dir.join(server_p12)
     end
 
+    def users_path
+      config_home.join("users.json")
+    end
+
     def subdirectory
       "ruby_tak"
     end

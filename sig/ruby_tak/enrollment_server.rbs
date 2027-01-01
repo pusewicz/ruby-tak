@@ -19,9 +19,9 @@ module RubyTAK
 
     private
 
-    def with_auth: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) { () -> void } -> void
+    def with_auth: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) { (String) -> void } -> void
     def tls_config: (WEBrick::HTTPRequest _req, WEBrick::HTTPResponse res) -> void
-    def sign_client: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) -> void
+    def sign_client: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res, String username) -> void
     def handle_unknown: (WEBrick::HTTPRequest req, WEBrick::HTTPResponse res) -> void
     def redact_authorization: (Hash[String, untyped] headers) -> Hash[String, untyped]
   end

@@ -9,9 +9,19 @@ RubyTAK—TAK server written in Ruby
     ./bin/setup
     ./exe/ruby_tak certificate ca
     ./exe/ruby_tak certificate server
+    ./exe/ruby_tak user add USERNAME
     ./exe/ruby_tak server
 
 See "Trusting the certificate" below to connect a TAK client to the server.
+
+## Users
+
+There is no default account. `ruby_tak user add USERNAME` asks for a password
+and stores a hash of it in `~/.config/ruby_tak/users.json`. The other commands
+are `user password`, `user groups`, `user remove` and `user list`.
+
+Removing a user also stops their client certificates from working. Changing a
+password does not: certificates issued earlier stay valid until they expire.
 
 ## Trusting the certificate
 
@@ -39,7 +49,7 @@ Add RubyTAK in iTAK as a **TAK Server**:
 
 - **Server address**: the host's IP or hostname
 - **Port**: `8089`
-- **Username** / **Password**: `rubytak` / `password`
+- **Username** / **Password**: an account you added with `ruby_tak user add`
 
 iTAK uses these to get a client certificate from port `8446`, so that port must
 be reachable too. The server only exchanges events with clients that present

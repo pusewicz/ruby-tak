@@ -16,16 +16,19 @@ module RubyTAK
       @certificate ||= OpenSSL::X509::Certificate.new(File.read(@config.ca_crt_path))
     end
 
-    def sign_client_csr(csr_pem, validity_days: VALIDITY_DAYS)
+    # The username becomes the CN, which is how the CoT port knows who connected.
+    # Whatever CN the client asked for is ignored.
+    def sign_client_csr(csr_pem, username:, validity_days: VALIDITY_DAYS)
       request = parse_csr(csr_pem)
       raise InvalidCSR, "CSR signature verification failed" unless request.verify(request.public_key)
+      raise InvalidCSR, "CSR key is too weak" unless strong_key?(request.public_key)
 
       ca_key = OpenSSL::PKey::RSA.new(File.read(@config.ca_key_path))
 
       cert = OpenSSL::X509::Certificate.new
       cert.version = 2
       cert.serial = OpenSSL::BN.rand(64).to_i
-      cert.subject = request.subject
+      cert.subject = subject_for(username, request.subject)
       cert.issuer = certificate.subject
       cert.public_key = request.public_key
       cert.not_before = Time.now
@@ -44,7 +47,30 @@ module RubyTAK
       cert
     end
 
+    # The user a client certificate belongs to, or nil if the account is gone
+    def self.username(certificate)
+      return if certificate.nil?
+
+      name = certificate.subject.to_a.assoc("CN")&.at(1).to_s
+      name if Users.exist?(name)
+    end
+
     private
+
+    def strong_key?(key)
+      case key
+      when OpenSSL::PKey::RSA then key.n.to_i.bit_length >= 2048
+      when OpenSSL::PKey::EC then key.group&.degree.to_i >= 256
+      else false
+      end
+    end
+
+    def subject_for(username, requested)
+      name = OpenSSL::X509::Name.new
+      name.add_entry("CN", username)
+      requested.to_a.each { |type, value| name.add_entry(type.to_s, value.to_s) unless type == "CN" }
+      name
+    end
 
     def parse_csr(csr_pem)
       text = csr_pem.to_s.strip

@@ -12,7 +12,7 @@ class CertificateAuthorityTest < Minitest::Test
     with_ca do |ca, ca_cert|
       csr = build_csr("test-client")
 
-      signed = ca.sign_client_csr(csr.to_pem)
+      signed = ca.sign_client_csr(csr.to_pem, username: "rubytak")
 
       assert signed.verify(ca_cert.public_key)
     end
@@ -22,7 +22,7 @@ class CertificateAuthorityTest < Minitest::Test
     with_ca do |ca, _ca_cert|
       csr = build_csr("test-client")
 
-      signed = ca.sign_client_csr(csr.to_pem)
+      signed = ca.sign_client_csr(csr.to_pem, username: "rubytak")
       eku = signed.extensions.find { |ext| ext.oid == "extendedKeyUsage" }
 
       assert_match(/TLS Web Client Authentication/, eku.value)
@@ -35,19 +35,54 @@ class CertificateAuthorityTest < Minitest::Test
       tampered = OpenSSL::X509::Request.new(csr.to_der)
       tampered.subject = OpenSSL::X509::Name.parse("/CN=tampered")
 
-      assert_raises(RubyTAK::CertificateAuthority::InvalidCSR) { ca.sign_client_csr(tampered.to_pem) }
+      assert_raises(RubyTAK::CertificateAuthority::InvalidCSR) { ca.sign_client_csr(tampered.to_pem, username: "rubytak") }
+    end
+  end
+
+  def test_sign_client_csr_replaces_the_requested_name_with_the_username
+    with_ca do |ca, _ca_cert|
+      signed = ca.sign_client_csr(build_csr("admin").to_pem, username: "rubytak")
+
+      assert_equal "/CN=rubytak/O=RubyTAK/C=US", signed.subject.to_s
+      assert_equal "rubytak", RubyTAK::CertificateAuthority.username(signed)
+    end
+  end
+
+  def test_sign_client_csr_accepts_elliptic_curve_keys
+    with_ca do |ca, ca_cert|
+      csr = build_csr("x", key: OpenSSL::PKey::EC.generate("prime256v1"))
+
+      assert ca.sign_client_csr(csr.to_pem, username: "rubytak").verify(ca_cert.public_key)
+    end
+  end
+
+  def test_sign_client_csr_rejects_weak_and_unsupported_keys
+    with_ca do |ca, _ca_cert|
+      [OpenSSL::PKey::RSA.new(1024), OpenSSL::PKey.generate_key("ED25519")].each do |key|
+        csr = build_csr("x", key: key)
+
+        assert_raises(RubyTAK::CertificateAuthority::InvalidCSR) { ca.sign_client_csr(csr.to_pem, username: "rubytak") }
+      end
+    end
+  end
+
+  def test_username_is_nil_without_a_certificate_or_an_account
+    with_ca do |ca, _ca_cert|
+      signed = ca.sign_client_csr(build_csr("x").to_pem, username: "removed")
+
+      assert_nil RubyTAK::CertificateAuthority.username(signed)
+      assert_nil RubyTAK::CertificateAuthority.username(nil)
     end
   end
 
   private
 
-  def build_csr(common_name)
-    key = OpenSSL::PKey::RSA.new(2048)
+  def build_csr(common_name, key: OpenSSL::PKey::RSA.new(2048))
     csr = OpenSSL::X509::Request.new
     csr.version = 0
     csr.subject = OpenSSL::X509::Name.parse("/CN=#{common_name}/O=RubyTAK/C=US")
-    csr.public_key = key.public_key
-    csr.sign(key, OpenSSL::Digest.new("SHA256"))
+    csr.public_key = key
+    csr.sign(key, key.oid == "ED25519" ? nil : OpenSSL::Digest.new("SHA256"))
     csr
   end
 

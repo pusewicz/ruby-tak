@@ -28,7 +28,7 @@ module RubyTAK
     def accept_connection: (untyped socket) -> void
     def at_capacity?: () -> bool
     def ssl_context: () -> OpenSSL::SSL::SSLContext
-    def handle_accept: (untyped socket, ?authenticated: bool) -> void
+    def handle_accept: (untyped socket, ?username: String?) -> void
     def handle_data: (Client client, String data) -> void
     def handle_disconnect: (Client client) -> void
     def handle_event: (Client client, Message message) -> void
