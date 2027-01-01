@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "openssl"
 require "socket"
 require "securerandom"
 require "time"
@@ -22,7 +23,11 @@ class BenchmarkClient
   end
 
   def connect
-    @socket = TCPSocket.new(@host, @port)
+    context = OpenSSL::SSL::SSLContext.new
+    context.verify_mode = OpenSSL::SSL::VERIFY_NONE # the server's CA is private
+    @socket = OpenSSL::SSL::SSLSocket.new(TCPSocket.new(@host, @port), context)
+    @socket.sync_close = true
+    @socket.connect
     @running = true
     start_reader
   rescue StandardError
@@ -40,7 +45,7 @@ class BenchmarkClient
     @reader_thread&.join(5) # Wait up to 5 seconds for reader thread to exit
   end
 
-  def send_auth(username: "rubytak", password: "password")
+  def send_auth(username: ENV.fetch("TAK_USERNAME"), password: ENV.fetch("TAK_PASSWORD"))
     xml = <<~XML.strip
       <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <auth><cot username="#{username}" password="#{password}" uid="#{@uid}"/></auth>
