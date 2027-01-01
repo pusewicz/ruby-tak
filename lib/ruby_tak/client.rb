@@ -25,6 +25,7 @@ module RubyTAK
       @outbox_mutex = Mutex.new
       @authenticated = false
       @identified = false
+      @protobuf = false
       @access_groups = [] #: Array[String]
     end
 
@@ -52,13 +53,14 @@ module RubyTAK
     # Queues a message for the writer thread, so that a slow client never holds up
     # the sender. Raises TooSlow if the client has fallen too far behind.
     def deliver(message)
-      data = message.to_s
-      @outbox_mutex.synchronize do
-        return if @outbox.closed?
-        raise TooSlow if @outbox_size + data.bytesize > MAX_OUTBOX_SIZE
+      @outbox_mutex.synchronize { enqueue(@protobuf ? message.to_protobuf : message.to_s) }
+    end
 
-        @outbox_size += data.bytesize
-        @outbox << data
+    # Sends a last message as XML. From then on both sides use the TAK Protocol.
+    def switch_to_protobuf(response)
+      @outbox_mutex.synchronize do
+        enqueue(response.to_s)
+        @protobuf = true
       end
     end
 
@@ -111,6 +113,8 @@ module RubyTAK
         raise "Buffer overflow: #{bytesize} bytes"
       end
 
+      return extract_frames if @protobuf
+
       messages = [] #: Array[String]
 
       # Extract complete messages (ending with </event> or </auth>)
@@ -126,5 +130,30 @@ module RubyTAK
     protected
 
     attr_reader :access_groups
+
+    private
+
+    def enqueue(data)
+      return if @outbox.closed?
+      raise TooSlow if @outbox_size + data.bytesize > MAX_OUTBOX_SIZE
+
+      @outbox_size += data.bytesize
+      @outbox << data
+    end
+
+    def extract_frames
+      messages = [] #: Array[String]
+      until @buffer.empty?
+        raise TakProtocol::Invalid, "expected a TAK Protocol message" unless @buffer.getbyte(0) == TakProtocol::MAGIC
+
+        size, start = TakProtocol.read_varint(@buffer, 1)
+        break if size.nil? || start.nil? || @buffer.bytesize < start + size
+
+        xml = TakProtocol.decode(@buffer.byteslice(start, size).to_s)
+        messages << xml if xml
+        @buffer = @buffer.byteslice((start + size)..).to_s
+      end
+      messages
+    end
   end
 end

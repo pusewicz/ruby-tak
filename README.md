@@ -71,6 +71,12 @@ iTAK uses these to get a client certificate from port `8446`, so that port must
 be reachable too. Sharing files uses port `8443`. The server only exchanges events with clients that present
 that certificate or send a valid username and password.
 
+## Saving bandwidth
+
+`./exe/ruby_tak server --protobuf` lets clients switch from XML to the more
+compact TAK Protocol version 1. Clients that don't support it keep using XML.
+This is experimental: it hasn't been tested with a real device yet.
+
 ## Development
 
     ./bin/setup

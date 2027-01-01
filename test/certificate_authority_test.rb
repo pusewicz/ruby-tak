@@ -43,7 +43,7 @@ class CertificateAuthorityTest < Minitest::Test
     with_ca do |ca, _ca_cert|
       signed = ca.sign_client_csr(build_csr("admin").to_pem, username: "rubytak")
 
-      assert_equal "/CN=rubytak/O=RubyTAK/C=US", signed.subject.to_s
+      assert_equal "/O=RubyTAK/C=US/CN=rubytak", signed.subject.to_s
       assert_equal "rubytak", RubyTAK::CertificateAuthority.username(signed)
     end
   end

@@ -1,0 +1,38 @@
+module RubyTAK
+  module TakProtocol
+    class Invalid < RubyTAK::Error
+    end
+
+    type fields = Hash[Integer, untyped]
+    type typed = Hash[Symbol, [Integer, Symbol]]
+
+    MAGIC: Integer
+    EVENT: Integer
+    DETAIL: Integer
+    XML_DETAIL: Integer
+    STRINGS: Hash[Symbol, Integer]
+    TIMES: Hash[Symbol, Integer]
+    POINT: Hash[Symbol, Integer]
+    DETAILS: Hash[String, [Integer, typed]]
+
+    def self?.encode: (String xml) -> String
+    def self?.decode: (String payload) -> String?
+    def self?.read_varint: (String bytes, Integer position) -> [Integer, Integer]?
+    def self?.encode_event: (untyped event) -> String
+    def self?.encode_detail: (untyped detail) -> String
+    def self?.encode_typed: (untyped element) -> String?
+    def self?.convert: (String text, Symbol type) -> (String | Integer | Float | nil)
+    def self?.decode_event: (fields event) -> String
+    def self?.decode_detail: (fields detail) -> String
+    def self?.decode_typed: (fields message, typed attributes) -> Array[Array[untyped]]
+    def self?.attributes_xml: (Array[Array[untyped]] attributes) -> String
+    def self?.varint: (Integer value) -> String
+    def self?.field: (Integer number, String | Integer | Float value) -> String
+    def self?.fields: (untyped bytes) -> fields
+    def self?.take: (String bytes, Integer position, Integer size) -> [String, Integer]
+    def self?.complete: ([Integer, Integer]? result) -> [Integer, Integer]
+    def self?.text: (untyped value) -> String
+    def self?.integer: (untyped value) -> Integer
+    def self?.double: (untyped value) -> Float
+  end
+end

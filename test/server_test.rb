@@ -1005,7 +1005,7 @@ class ServerTest < Minitest::Test
     server = create_server
     client = authenticated_client(StuckSocket.new)
     server.instance_variable_get(:@clients) << client
-    message = "x" * (RubyTAK::Client::MAX_OUTBOX_SIZE - 10)
+    message = RubyTAK::Message.new("x" * (RubyTAK::Client::MAX_OUTBOX_SIZE - 10))
 
     server.send(:start_writer, client)
     started = Time.now
@@ -1025,11 +1025,75 @@ class ServerTest < Minitest::Test
     socket.expect :close, nil
     client = authenticated_client(socket)
     server.instance_variable_get(:@clients) << client
-    client.deliver("data")
+    client.deliver(RubyTAK::Message.new("data"))
 
     server.send(:start_writer, client).join
 
     assert_empty server.instance_variable_get(:@clients)
     socket.verify
+  end
+
+  def with_protobuf
+    RubyTAK.configuration.protobuf = true
+    yield
+  ensure
+    RubyTAK.configuration.protobuf = false
+  end
+
+  def request_protobuf(socket, version: 1)
+    socket.write(%(<event uid="protouid" type="t-x-takp-q"><detail><TakControl><TakRequest version="#{version}"/></TakControl></detail></event>))
+    read_until(socket, "</event>")
+  end
+
+  def timed_event(uid, detail = "")
+    now = Time.now.utc.iso8601
+    %(<event uid="#{uid}" type="a-f-G" how="m-g" time="#{now}" start="#{now}" stale="#{now}"><point lat="1" lon="2" hae="0" ce="9" le="9"/><detail>#{detail}</detail></event>)
+  end
+
+  def test_client_that_switches_to_protobuf_exchanges_events_with_one_that_does_not
+    with_protobuf do
+      with_tls_server do |_server, port|
+        xml = connect_as(port, "XML")
+        protobuf = connect(port)
+        protobuf.write('<auth><cot username="rubytak" password="password" uid="PB"/></auth>')
+
+        assert_match(/t-x-takp-v.*TakProtocolSupport version="1"/m, read_until(protobuf, "</event>"))
+        assert_match(/t-x-takp-r.*TakResponse status="true"/m, request_protobuf(protobuf))
+
+        frame = RubyTAK::TakProtocol.encode(timed_event("FROM-PB", '<contact callsign="Zoë"/>'))
+        protobuf.write(frame[0, 20])
+        protobuf.write(frame[20..] + "\xBF\x04\x0A\x02\x08\x01".b)
+
+        assert_includes read_until(xml, "</event>"), '<contact callsign="Zoë"/>'
+        xml.write('<event uid="NOT-ENCODABLE" type="a-f-G"></event>')
+        xml.write(timed_event("FROM-XML"))
+
+        assert_match(/\A\xBF((?!NOT-ENCODABLE).)*FROM-XML/mn, read_until(protobuf, "FROM-XML").b)
+      end
+    end
+  end
+
+  def test_protobuf_is_refused_when_it_is_off_or_the_version_is_unknown
+    with_tls_server do |_server, port|
+      client = connect_as(port, "A")
+
+      assert_includes request_protobuf(client), 'status="false"'
+      with_protobuf { assert_includes request_protobuf(client, version: 2), 'status="false"' }
+      client.write('<event uid="protouid" type="t-x-takp-v"><detail/></event>')
+
+      assert_includes ping(client), "takPong"
+    end
+  end
+
+  def test_client_that_sends_something_else_after_switching_is_disconnected
+    with_protobuf do
+      with_tls_server do |_server, port|
+        client = connect_as(port, "A")
+        request_protobuf(client)
+        client.write(timed_event("XML"))
+
+        assert_raises(EOFError) { read_until(client, "never") }
+      end
+    end
   end
 end

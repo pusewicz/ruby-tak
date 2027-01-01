@@ -18,6 +18,7 @@ module RubyTAK
     def initialize(*)
       super
       @parsed_message = nil
+      @to_protobuf = nil
     end
 
     def event?
@@ -77,6 +78,16 @@ module RubyTAK
       return false unless parsed_message.respond_to?(:detail)
 
       (child_elements(parsed_message.detail).map(&:name) & IDENT_KEYS).sort == IDENT_KEYS
+    end
+
+    # Kept, because the same message usually goes to many clients
+    def to_protobuf
+      @to_protobuf ||= TakProtocol.encode(to_s)
+    end
+
+    # The version of the TAK Protocol that the client asks to switch to
+    def requested_protocol
+      parsed_message.locate("detail/TakControl/TakRequest/@version").first if attributes[:type] == "t-x-takp-q"
     end
 
     def to_xml
