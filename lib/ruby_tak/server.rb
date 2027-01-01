@@ -129,6 +129,11 @@ module RubyTAK
     def ssl_context
       @ssl_context ||= begin
         config = RubyTAK.configuration
+        [config.ca_crt_path, config.server_crt_path, config.server_key_path].each do |path|
+          next if path.exist?
+
+          raise Error, "#{path} not found. Create it with: ruby_tak certificate ca && ruby_tak certificate server"
+        end
         context = OpenSSL::SSL::SSLContext.new
         context.cert = OpenSSL::X509::Certificate.new(File.read(config.server_crt_path))
         context.key = OpenSSL::PKey::RSA.new(File.read(config.server_key_path))

@@ -94,7 +94,9 @@ class ServerTest < Minitest::Test
         config.stub :cot_ssl_port, 0 do
           server = RubyTAK::Server.new(logger: @logger)
 
-          assert_raises(Errno::ENOENT) { server.start }
+          error = assert_raises(RubyTAK::Error) { server.start }
+
+          assert_match(/ruby_tak certificate server/, error.message)
         end
       end
     end

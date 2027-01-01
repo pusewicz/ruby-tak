@@ -27,9 +27,9 @@ class CLITest < Minitest::Test
 
   def test_port_option_validates_integer
     RubyTAK::Server.stub :start, nil do
-      assert_raises(OptionParser::InvalidArgument) do
-        @cli.run(["server", "--port", "invalid"])
-      end
+      output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server --port invalid]) } }.first
+
+      assert_match(/Error: invalid argument: --port invalid/, output)
     end
   end
 
@@ -331,5 +331,23 @@ class CLITest < Minitest::Test
 
       assert_match(/does not exist|Usage/, output)
     end
+  end
+
+  def test_server_errors_exit_with_a_message
+    RubyTAK::Server.stub :start, -> { raise Errno::EADDRINUSE } do
+      output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server]) } }.first
+
+      assert_match(/Error: Address already in use/, output)
+    end
+  end
+
+  def test_sigterm_interrupts_the_server
+    previous = Signal.trap("TERM", "DEFAULT")
+
+    RubyTAK::Server.stub :start, -> { Process.kill("TERM", Process.pid) && sleep(5) } do
+      assert_raises(Interrupt) { @cli.run(%w[server]) }
+    end
+  ensure
+    Signal.trap("TERM", previous)
   end
 end

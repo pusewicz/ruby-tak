@@ -65,6 +65,8 @@ module RubyTAK
       case command
       when "server"
         RubyTAK.configuration.cot_ssl_port = options[:port] if options[:port]
+        # systemd and containers stop services with SIGTERM. Treat it like Ctrl-C.
+        Signal.trap("TERM") { raise Interrupt }
         RubyTAK::Server.start
       when "user"
         manage_users(*args)
@@ -81,6 +83,9 @@ module RubyTAK
           exit 1
         end
       end
+    rescue OptionParser::ParseError, RubyTAK::Error, Errno::EADDRINUSE, Errno::EACCES => e
+      puts "Error: #{e.message}"
+      exit 1
     end
 
     private
@@ -100,9 +105,6 @@ module RubyTAK
       when "remove" then Users.remove(username)
       end
       puts "Done. Groups and removals apply to connected clients when they reconnect."
-    rescue Users::InvalidUser => e
-      puts "Error: #{e.message}"
-      exit 1
     end
 
     def list_users
