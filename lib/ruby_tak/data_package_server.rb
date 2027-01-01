@@ -67,6 +67,10 @@ module RubyTAK
           # of the request, and the client sees a reset instead of this status
           res.status = e.code
           res.body = e.message
+        rescue DataPackages::Full => e
+          logger.error("API: #{e.message}. Raise STORAGE_LIMIT_MB or use ruby_tak package remove.")
+          res.status = 507
+          res.body = e.message
         ensure
           logger.info("API: #{req.request_method} #{req.path.inspect} -> #{res.status}")
         end

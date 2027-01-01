@@ -13,6 +13,7 @@ module RubyTAK
     attr_reader cot_ssl_port: Integer
     attr_reader cert_enrollment_port: Integer
     attr_reader api_port: Integer
+    attr_reader storage_limit: Integer
     attr_accessor ca_crt: String
     attr_accessor ca_key: String
     attr_accessor server_crt: String
@@ -32,6 +33,7 @@ module RubyTAK
     def cot_ssl_port=: (String | Integer value) -> Integer
     def cert_enrollment_port=: (String | Integer value) -> Integer
     def api_port=: (String | Integer value) -> Integer
+    def storage_limit_mb=: (String | Integer value) -> void
     def certs_dir: () -> Pathname
     def data_package_dir: () -> Pathname
     def mission_dir: () -> Pathname

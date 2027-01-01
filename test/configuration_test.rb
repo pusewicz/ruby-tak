@@ -126,6 +126,11 @@ class ConfigurationTest < Minitest::Test
     assert_path_equal "certs/ca.key", configuration.ca_key_path
   end
 
+  def test_storage_limit
+    assert_equal 2 * 1024 * 1024, RubyTAK::Configuration.new("STORAGE_LIMIT_MB" => "2").storage_limit
+    assert_raises(RubyTAK::Configuration::ArgumentError) { RubyTAK::Configuration.new("STORAGE_LIMIT_MB" => "0") }
+  end
+
   private
 
   def assert_path_equal(expected, actual)

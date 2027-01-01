@@ -27,11 +27,13 @@ module RubyTAK
     def start_https_server: (String name, HTTPSServer server) -> Thread
     def shutdown: () -> void
     def start_connection_watchdog: () -> Thread
+    def check_clients: () -> void
     def disconnect_idle_clients: (?Time now) -> void
+    def apply_user_changes: () -> void
     def accept_connection: (untyped socket) -> void
     def at_capacity?: () -> bool
     def ssl_context: () -> OpenSSL::SSL::SSLContext
-    def handle_accept: (untyped socket, ?username: String?) -> void
+    def handle_accept: (untyped socket, ?username: String?, ?credential: String?) -> void
     def handle_data: (Client client, String data) -> void
     def handle_disconnect: (Client client) -> void
     def handle_event: (Client client, Message message) -> void
@@ -42,7 +44,7 @@ module RubyTAK
     def authenticated_clients: () -> Array[Client]
     def peers_of: (Client client) -> Array[Client]
     def deliver: (Client client, Message message) -> void
-    def authenticated: (Client client, String? username, ?String? uid) -> void
+    def authenticated: (Client client, String? username, ?String? uid, ?credential: String?) -> void
     def close: (Client client) -> void
     def announce_disconnect: (Client client) -> void
     def start_writer: (Client client) -> Thread

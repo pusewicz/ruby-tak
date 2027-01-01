@@ -245,6 +245,81 @@ class CLITest < Minitest::Test
     end
   end
 
+  def with_certificates
+    Dir.mktmpdir do |tmpdir|
+      config = RubyTAK.configuration
+      config.stub :certs_dir, Pathname.new(tmpdir) do
+        capture_io { @cli.run(%w[certificate ca]) }
+        capture_io { @cli.run(%w[certificate server]) }
+        yield config
+      end
+    end
+  end
+
+  def test_certificate_server_can_be_replaced_with_more_hosts
+    with_certificates do |config|
+      old = config.server_crt_path.read
+      output = capture_io { @cli.run(%w[certificate server --force --host tak.example.com --host 198.51.100.7]) }.first
+      certificate = OpenSSL::X509::Certificate.new(config.server_crt_path.read)
+
+      refute_equal old, certificate.to_pem
+      assert_match(/DNS:tak.example.com.*IP Address:198.51.100.7/, certificate.extensions.find { it.oid == "subjectAltName" }.value)
+      assert_match(/Restart the server/, output)
+    end
+  end
+
+  def test_certificate_options_are_checked
+    with_certificates do |config|
+      old = config.server_crt_path.read
+      output = capture_io do
+        assert_raises(SystemExit) { @cli.run(["certificate", "server", "--force", "--host", "a,DNS:b"]) }
+        assert_raises(SystemExit) { @cli.run(%w[certificate ca --force]) }
+      end.first
+
+      assert_match(/Not a host name or address: a,DNS:b.*cuts off every client/m, output)
+      assert_equal old, config.server_crt_path.read
+    end
+  end
+
+  def with_packages
+    Dir.mktmpdir do |dir|
+      RubyTAK.configuration.stub(:data_package_dir, Pathname.new(dir)) { yield RubyTAK::DataPackages.new }
+    end
+  end
+
+  def test_package_list_and_remove
+    with_packages do |packages|
+      hash = packages.add("x", submitter: "alice", groups: [], name: "a.zip")["hash"]
+
+      assert_match(/^#{hash}\t1\talice\t.*\ta.zip$/, capture_io { @cli.run(%w[package list]) }.first)
+      capture_io { @cli.run(["package", "remove", hash]) }
+
+      assert_empty packages.all
+    end
+  end
+
+  def test_user_revoke
+    RubyTAK::Users.add("gone", "pw")
+    RubyTAK::Users.record_certificate("gone", 7, Time.now + 60)
+    output = capture_io { @cli.run(%w[user revoke gone]) }.first
+
+    refute RubyTAK::Users.certificate?("gone", 7)
+    assert_match(/Change it/, output)
+  ensure
+    RubyTAK::Users.remove("gone")
+  end
+
+  def test_package_errors
+    with_packages do
+      output = capture_io do
+        assert_raises(SystemExit) { @cli.run(%w[package remove ../users]) }
+        assert_raises(SystemExit) { @cli.run(%w[package remove]) }
+      end.first
+
+      assert_match(%r{There is no package ../users.*Usage}m, output)
+    end
+  end
+
   def test_version_option_prints_version_and_exits
     output = capture_io do
       assert_raises(SystemExit) { @cli.run(["-v"]) }

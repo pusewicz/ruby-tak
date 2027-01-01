@@ -18,11 +18,13 @@ See "Trusting the certificate" below to connect a TAK client to the server.
 
 There is no default account. `ruby_tak user add USERNAME` asks for a password
 and stores a hash of it in `~/.config/ruby_tak/users.json`. The other commands
-are `user password`, `user groups`, `user remove` and `user list`.
+are `user password`, `user groups`, `user revoke`, `user remove` and `user list`.
+A running server applies changes within a few seconds.
 
 Removing a user also stops their client certificates from working, even if you
-add the same name again. Changing a password does not: certificates issued
-earlier stay valid until they expire. After 10 failed logins within a minute, an
+add the same name again. Changing a password does not. If a device is lost, run
+`ruby_tak user revoke USERNAME` to stop all certificates of its user, and change
+the password too, since the device may have stored it. After 10 failed logins within a minute, an
 address has to wait before it can log in.
 
 Users only see and message people they share a group with. Everyone starts in
@@ -40,8 +42,9 @@ to the team color users pick in their app.
 
 Shared files can be up to 50 MB. They are kept in
 `~/.local/share/ruby_tak/data_packages/` until you delete them
-(each has a `.json` file next to it). Missions are kept in
-`~/.local/share/ruby_tak/missions/`.
+(list them with `ruby_tak package list`, and use `ruby_tak package remove HASH`).
+Together they can take up 5 GB, or `STORAGE_LIMIT_MB` megabytes.
+Missions are kept in `~/.local/share/ruby_tak/missions/`.
 
 ## Trusting the certificate
 
@@ -58,10 +61,11 @@ needs to be told to trust `ruby_tak-ca.crt` (from
   & Device Management), then enable full trust for it under Settings →
   General → About → Certificate Trust Settings.
 
-If the host's IP address changes (e.g. a new DHCP lease on a Raspberry
-Pi), the server certificate no longer covers it and `certificate server`
-won't regenerate it automatically — delete `ruby_tak-server.crt` and
-`ruby_tak-server.key` and re-run `./exe/ruby_tak certificate server`.
+The server warns at startup if its certificate is about to expire or doesn't
+cover the host's current addresses, for example after a new DHCP lease. Replace
+it with `./exe/ruby_tak certificate server --force` and restart the server. Add
+`--host NAME` for each name or address that clients use but the host doesn't know
+about, such as a public DNS name. Clients don't have to enroll again.
 
 ## Connecting from iTAK
 

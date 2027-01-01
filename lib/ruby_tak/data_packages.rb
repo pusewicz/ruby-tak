@@ -8,6 +8,8 @@ module RubyTAK
   # Files shared between clients, stored under their SHA-256 hash next to a JSON
   # file describing them. Names given by clients never become part of a path.
   class DataPackages
+    class Full < Error; end
+
     HASH = /\A\h{64}\z/
     MIME_TYPE = %r{\A[\w.+-]+/[\w.+-]+\z}
 
@@ -21,7 +23,11 @@ module RubyTAK
     def add(content, submitter:, groups:, **details)
       hash = Digest::SHA256.hexdigest(content)
       @mutex.synchronize do
-        SecureFile.write(path(hash), content) unless path(hash).exist?
+        unless path(hash).exist?
+          raise Full, "there is no space left for shared files" if used_space + content.bytesize > RubyTAK.configuration.storage_limit
+
+          SecureFile.write(path(hash), content)
+        end
         package = {
           "hash" => hash,
           "name" => safe_name(details[:name]),
@@ -45,8 +51,20 @@ module RubyTAK
       packages[username] || packages.values.find { it["groups"].intersect?(groups) }
     end
 
+    # One description for each user who uploaded each file
+    def all
+      hashes.flat_map { read(it).values }.sort_by { it["submitted_at"] }
+    end
+
+    # For every user who uploaded it. Returns whether there was such a file.
+    def remove(hash) # rubocop:disable Naming/PredicateMethod
+      return false if read(hash).empty?
+
+      @mutex.synchronize { [path("#{hash.downcase}.json"), path(hash.downcase)].each(&:delete) }
+      true
+    end
+
     def search(username, groups)
-      hashes = Dir.glob(@directory.join("*.json").to_s).map { File.basename(it, ".json") }
       found = hashes.filter_map do |hash|
         packages = read(hash).select { |_, package| package["tool"] == "public" }
         packages[username] || packages.values.find { it["groups"].intersect?(groups) }
@@ -66,6 +84,14 @@ module RubyTAK
     end
 
     private
+
+    def hashes
+      Dir.glob(@directory.join("*.json").to_s).map { File.basename(it, ".json") }
+    end
+
+    def used_space
+      @directory.children.select { HASH.match?(it.basename.to_s) }.sum(&:size)
+    end
 
     # Returns the descriptions by submitter. Empty if there is no such file.
     def read(hash)

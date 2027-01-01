@@ -1,17 +1,18 @@
 module RubyTAK
   class CLI
     USER_USAGE: String
+    PACKAGE_USAGE: String
 
     def run: (?Array[String] args) -> void
 
     private
 
     def manage_users: (?String? action, ?String? username, *String groups) -> void
+    def manage_packages: (?String? action, ?String? hash, *String) -> void
     def list_users: () -> void
     def read_password: () -> String?
 
     def generate_ca_certificate: () -> void
-    def generate_server_certificate: () -> void
-    def subject_alt_name: (Configuration config) -> String
+    def generate_server_certificate: (Array[String] hosts, force: bool) -> void
   end
 end

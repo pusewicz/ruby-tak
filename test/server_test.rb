@@ -975,6 +975,66 @@ class ServerTest < Minitest::Test
     end
   end
 
+  def assert_hung_up(socket)
+    assert_raises(EOFError) { Timeout.timeout(5) { loop { socket.readpartial(4096) } } }
+  end
+
+  def test_removed_and_revoked_users_are_disconnected
+    with_tls_server do |server, port|
+      with_user("lost") do
+        cert, key = client_certificate("lost")
+        ping(lost = connect(port, cert: cert, key: key))
+        peer = connect_as(port, "PEER")
+        server.send(:apply_user_changes)
+        ping(lost)
+        RubyTAK::Users.revoke_certificates("lost")
+        server.send(:apply_user_changes)
+
+        assert_hung_up(lost)
+        assert_includes ping(peer), "takPong"
+      end
+    end
+  end
+
+  def test_password_change_disconnects_those_who_used_the_old_one
+    with_tls_server do |server, port|
+      with_user("lost") do
+        lost = connect(port)
+        lost.write('<auth><cot username="lost" password="pw" uid="L"/></auth>')
+        ping(lost)
+        RubyTAK::Users.change_password("lost", "new")
+        server.send(:apply_user_changes)
+
+        assert_hung_up(lost)
+      end
+    end
+  end
+
+  def test_group_changes_apply_to_connected_clients
+    with_tls_server do |server, port|
+      with_user("mover") do
+        mover = connect(port)
+        mover.write('<auth><cot username="mover" password="pw" uid="M"/></auth>')
+        ping(mover)
+        RubyTAK::Users.change_groups("mover", %w[Blue])
+        server.send(:apply_user_changes)
+        connect_as(port, "PEER").write('<event uid="SECRET" type="a-f-G"><detail/></event>')
+
+        refute_includes ping(mover), "SECRET"
+      end
+    end
+  end
+
+  def test_watchdog_survives_a_broken_users_file
+    log_output = StringIO.new
+    @logger = Logger.new(log_output)
+    with_tls_server do |server, _port|
+      RubyTAK::Users.stub(:all, -> { raise RubyTAK::Users::InvalidUser, "broken" }) { server.send(:check_clients) }
+    end
+
+    assert_match(/WATCHDOG: .*broken/, log_output.string)
+  end
+
   def test_subscribers_are_told_about_mission_changes
     with_tls_server do |server, port|
       missions = server.instance_variable_get(:@missions)
