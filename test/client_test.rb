@@ -53,6 +53,43 @@ class ClientTest < Minitest::Test
     assert_match(/Buffer overflow/, error.message)
   end
 
+  def ident(uid, callsign)
+    RubyTAK::Message.new(%(<event uid="#{uid}"><detail><contact callsign="#{callsign}"/><__group name="Cyan"/><takv/></detail></event>))
+  end
+
+  def test_extract_messages_returns_utf8_when_a_character_is_split_across_reads
+    client = create_client
+    bytes = "<event>Zoë</event>".b
+    split = bytes.index("\xC3".b) + 1
+
+    assert_empty client.extract_messages(bytes[0...split])
+    assert_equal ["<event>Zoë</event>"], client.extract_messages(bytes[split..])
+  end
+
+  def test_user_updates_callsign_for_the_same_uid
+    client = create_client
+    client.user = ident("A", "Alpha")
+    client.user = ident("A", "Renamed")
+
+    assert_equal %w[A Renamed], [client.uid, client.callsign]
+  end
+
+  def test_user_ignores_events_relayed_for_someone_else
+    client = create_client
+    client.user = ident("A", "Alpha")
+    client.user = ident("B", "Bravo")
+
+    assert_equal %w[A Alpha], [client.uid, client.callsign]
+  end
+
+  def test_authenticate_without_uid_keeps_the_generated_one
+    client = create_client
+    client.authenticate!(username: "rubytak", uid: nil)
+
+    assert_predicate client, :authenticated?
+    assert_match(/\A__ANONYMOUS/, client.uid)
+  end
+
   def test_write_serializes_concurrent_writers
     socket = SlowSocket.new
     client = RubyTAK::Client.new(socket)

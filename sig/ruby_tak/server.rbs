@@ -28,10 +28,14 @@ module RubyTAK
     def accept_connection: (untyped socket) -> void
     def at_capacity?: () -> bool
     def ssl_context: () -> OpenSSL::SSL::SSLContext
-    def handle_accept: (untyped socket) -> void
+    def handle_accept: (untyped socket, ?authenticated: bool) -> void
     def handle_data: (Client client, String data) -> void
     def handle_disconnect: (Client client) -> void
     def handle_event: (Client client, Message message) -> void
+    def send_to_dests: (Client client, Message message) -> void
+    def addressed_to?: (Client client, Hash[Symbol, String] dest) -> bool
+    def authenticated_clients: () -> Array[Client]
+    def deliver: (Client client, String data) -> void
     def handle_auth: (Client client, Message message) -> void
     def handle_ping: (Client client, Message _ping) -> void
     def broadcast: (Message message, Client source_client) -> void

@@ -1,22 +1,34 @@
 # frozen_string_literal: true
 
+require "securerandom"
 require "timeout"
 
 module RubyTAK
   class Client
-    attr_accessor :uid, :username
-    attr_reader :remote_addr, :callsign, :group, :last_activity_at
+    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
     WRITE_TIMEOUT = 5 # seconds
 
-    def initialize(socket)
+    def initialize(socket, authenticated: false)
       @socket = socket
       @socket_mutex = Mutex.new
       @remote_addr = socket.peeraddr.last
       @uid = "__ANONYMOUS-#{SecureRandom.hex(6)}-#{@remote_addr}"
       @last_activity_at = Time.now
-      @buffer = +""
+      @buffer = "".b
+      @authenticated = authenticated
+      @identified = false
+    end
+
+    def authenticated?
+      @authenticated
+    end
+
+    def authenticate!(username:, uid:)
+      @username = username
+      @uid = uid if uid && !@identified
+      @authenticated = true
     end
 
     def readpartial(maxlen)
@@ -35,10 +47,16 @@ module RubyTAK
       @last_activity_at = Time.now
     end
 
+    # The first identifying event decides who this connection is. Later ones only
+    # update that identity, so relaying someone else's event doesn't take it over.
     def user=(event)
+      uid = event.attributes[:uid]
+      return if uid.nil? || (@identified && @uid != uid)
+
+      @identified = true
       @callsign = event.contact&.attributes&.fetch(:callsign, nil)
       @group = event.group&.attributes&.fetch(:name, nil)
-      @uid = event.attributes[:uid]
+      @uid = uid
     end
 
     def extract_messages(data)
@@ -53,7 +71,8 @@ module RubyTAK
 
       # Extract complete messages (ending with </event> or </auth>)
       while (match = @buffer.match(%r{(.*?</(?:event|auth)>)}m))
-        messages << match[1]
+        # Sockets return binary strings, which never equal UTF-8 ones with non-ASCII characters
+        messages << match[1].to_s.force_encoding(Encoding::UTF_8)
         @buffer = match.post_match
       end
 

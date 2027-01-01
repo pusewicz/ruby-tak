@@ -42,6 +42,23 @@ class MessageTest < Minitest::Test
     assert_predicate message, :ping?
   end
 
+  def test_marti_dests_returns_uid_and_callsign_attributes
+    message = RubyTAK::Message.new('<event><detail><marti>to<dest callsign="Alpha"/><dest uid="B"/></marti></detail></event>')
+
+    assert_predicate message, :marti?
+    assert_equal [{ callsign: "Alpha" }, { uid: "B" }], message.marti_dests
+  end
+
+  def test_marti_dests_is_empty_without_marti_or_detail
+    assert_empty RubyTAK::Message.new("<event><detail/></event>").marti_dests
+    assert_empty RubyTAK::Message.new("<event/>").marti_dests
+  end
+
+  def test_ident_ignores_text_and_comments_in_detail
+    refute_predicate RubyTAK::Message.new("<event><detail>text</detail></event>"), :ident?
+    refute_predicate RubyTAK::Message.new("<event><detail><!-- hi --><x/></detail></event>"), :ident?
+  end
+
   def test_malformed_xml
     message = RubyTAK::Message.new("<invalid_xml>")
 

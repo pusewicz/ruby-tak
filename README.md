@@ -41,6 +41,10 @@ Add RubyTAK in iTAK as a **TAK Server**:
 - **Port**: `8089`
 - **Username** / **Password**: `rubytak` / `password`
 
+iTAK uses these to get a client certificate from port `8446`, so that port must
+be reachable too. The server only exchanges events with clients that present
+that certificate or send a valid username and password.
+
 ## Development
 
     ./bin/setup
