@@ -5,6 +5,7 @@ module RubyTAK
 
     @certs_dir: Pathname?
     @data_package_dir: Pathname?
+    @mission_dir: Pathname?
     @config_home: Pathname?
     @data_home: Pathname?
     @xdg: XDG::Environment?
@@ -33,6 +34,7 @@ module RubyTAK
     def api_port=: (String | Integer value) -> Integer
     def certs_dir: () -> Pathname
     def data_package_dir: () -> Pathname
+    def mission_dir: () -> Pathname
 
     private
 

@@ -18,8 +18,8 @@ module RubyTAK
       new.start
     end
 
-    def initialize(logger: RubyTAK.logger, enrollment_server: EnrollmentServer.new(logger: logger),
-                   data_package_server: DataPackageServer.new(logger: logger))
+    def initialize(logger: RubyTAK.logger, enrollment_server: EnrollmentServer.new(logger: logger), missions: Missions.new,
+                   data_package_server: DataPackageServer.new(logger: logger, missions: missions))
       @port = RubyTAK.configuration.cot_ssl_port
       @logger = logger
       @clients = ::Set.new
@@ -27,6 +27,8 @@ module RubyTAK
       @in_flight_count = 0
       @in_flight_mutex = Mutex.new
       @https_servers = { "EnrollmentServer" => enrollment_server, "DataPackageServer" => data_package_server }
+      @missions = missions
+      missions.on_notice { |notice, mission, subscribers_only, uid| send_to_mission(notice, mission, subscribers_only, uid) }
       logger.info("Starting #{self.class.name} v#{RubyTAK::VERSION} on port #{@port}")
       @server = TCPServer.new("0.0.0.0", @port)
     end
@@ -266,6 +268,7 @@ module RubyTAK
 
       return handle_ping(client, message) if message.ping?
 
+      record_for_missions(client, message)
       if message.marti?
         send_to_dests(client, message)
       else
@@ -288,6 +291,34 @@ module RubyTAK
         logger.debug("SEND: MARTI: #{recipient.uid} <- #{message} FROM #{client.uid}")
         deliver(recipient, message)
       end
+    end
+
+    # iTAK adds an item to a mission with an HTTPS request, and ATAK by naming the
+    # mission as the destination of the event
+    def record_for_missions(client, message)
+      dests = message.marti_dests
+      groups = client.access_groups.select { dests.empty? } # only its recipients may see a direct message
+      username = client.username
+      @missions.record(message, username: username, uid: client.uid.to_s, groups: groups)
+      dests.filter_map { it[:mission] }.each do |name|
+        mission = @missions.find(name)
+        next logger.warn("MISSION: #{client.uid} can't add to #{name.inspect}") unless mission&.writer?(username) && message.attributes[:uid]
+
+        mission = @missions.add_item(mission, message.attributes[:uid], client.uid.to_s, username: username, groups: groups)
+        send_to_mission(message, mission, true, client.uid)
+      end
+    rescue Missions::Invalid => e
+      logger.warn("MISSION: #{client.uid}: #{e.message}")
+    end
+
+    # The client that caused the message knows already
+    def send_to_mission(message, mission, subscribers_only, uid)
+      recipients = authenticated_clients.select do |client|
+        next false if client.uid == uid || !mission.visible_to?(client.username, client.access_groups)
+
+        !subscribers_only || mission.subscription(client.username, client.uid.to_s)
+      end
+      recipients.each { deliver(it, message) }
     end
 
     # Callsigns aren't unique, so they only count when there is no uid

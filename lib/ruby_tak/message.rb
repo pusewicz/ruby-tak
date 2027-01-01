@@ -54,6 +54,19 @@ module RubyTAK
       child_elements(parsed_message.detail.marti).filter { it.name == "dest" }.map(&:attributes)
     end
 
+    # What a mission says about a map item, next to its event
+    def item_details
+      point = parsed_message.locate("point").first
+      color = first_attribute("detail/color/@argb", "detail/color/@value")
+      {
+        "type" => attributes[:type],
+        "callsign" => first_attribute("detail/contact/@callsign"),
+        "iconsetPath" => first_attribute("detail/usericon/@iconsetpath", "detail/usericon/@iconsetPath"),
+        "color" => color,
+        "location" => point && { "lat" => point.attributes[:lat].to_f, "lon" => point.attributes[:lon].to_f }
+      }.compact
+    end
+
     def contact
       return unless parsed_message.respond_to?(:detail)
       return unless parsed_message.detail.respond_to?(:contact)
@@ -95,6 +108,10 @@ module RubyTAK
     end
 
     private
+
+    def first_attribute(*paths)
+      paths.filter_map { parsed_message.locate(it).first }.first
+    end
 
     # Skips text and comments, which have no name
     def child_elements(node)

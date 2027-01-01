@@ -46,6 +46,35 @@ module RubyTAK
             }, detail: { "TakControl" => { element => attributes } })
     end
 
+    # Tells clients that a mission was created (t-x-m-n), deleted (t-x-m-d) or changed (t-x-m-c)
+    def self.mission(type, action, mission, uid, change)
+      now = Time.now.utc
+      attributes = { type: action, tool: mission.data["tool"], name: mission.name, guid: mission.guid, authorUid: uid.to_s } #: attributes
+      attributes["MissionChanges"] = { "MissionChange" => change_element(change) } if change
+      build({
+              uid: SecureRandom.uuid,
+              type: type,
+              how: "h-g-i-g-o",
+              time: now,
+              start: now,
+              stale: (now + 120)
+            }, detail: { "mission" => attributes })
+    end
+
+    # Unlike everywhere else, values are child elements here, except in details
+    def self.change_element(values, name = "MissionChange")
+      Ox::Element.new(name).tap do |element|
+        values.each do |key, value|
+          case value
+          when Array then next
+          when Hash then element << (key == :details ? new.send(:build_element, "details", value) : change_element(value, key.to_s))
+          else element << (Ox::Element.new(key.to_s) << value.to_s)
+          end
+        end
+      end
+    end
+    private_class_method :change_element
+
     # In detail, a nested hash is a child element and anything else an attribute
     def initialize(attributes = nil, tag: "event", point: nil, detail: nil)
       @attributes = attributes || {}
@@ -76,7 +105,13 @@ module RubyTAK
 
     def build_element(name, attributes)
       Ox::Element.new(name).tap do |e|
-        attributes.each { |k, v| v.is_a?(Hash) ? e << build_element(k, v) : e[k] = v }
+        attributes.each do |k, v|
+          case v
+          when Hash then e << build_element(k, v)
+          when Ox::Element then e << v
+          else e[k] = v
+          end
+        end
       end
     end
 

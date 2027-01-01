@@ -71,6 +71,10 @@ module RubyTAK
       @data_package_dir ||= data_home.join("data_packages").tap(&:mkpath)
     end
 
+    def mission_dir
+      @mission_dir ||= data_home.join("missions").tap(&:mkpath)
+    end
+
     private
 
     def parse_port(name, value)

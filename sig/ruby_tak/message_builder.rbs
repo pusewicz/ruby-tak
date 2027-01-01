@@ -11,6 +11,9 @@ module RubyTAK
     def self.protocol_control: (String type, String element, attributes attributes, ?Time now) -> String
     def self.disconnected: (Message position, ?Time now) -> String
 
+    def self.mission: (String type, String action, Mission mission, String? uid, Hash[Symbol, untyped]? change) -> String
+    def self.change_element: (Hash[untyped, untyped] values, ?String name) -> Ox::Element
+
     # `rbs/test` cannot model `build({sym: ...})`: `RBS::Test::TypeCheck#zip_args`
     # reads a trailing Symbol-keyed positional Hash as the keyword arguments when
     # the method type declares any keyword, so the call is rejected. `.pong` and
