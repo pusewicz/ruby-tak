@@ -178,7 +178,8 @@ function setupPage() {
       h("p", { class: "muted" }, "Can't find it? Restart the server to get a new link."));
   }
   const username = usernameField({ autofocus: true }, "Letters, digits and _ . @ - are allowed.");
-  const password = field("Password", { type: "password", autocomplete: "new-password", minlength: MIN_PASSWORD_LENGTH }, `At least ${MIN_PASSWORD_LENGTH} characters.`);
+  // No minlength, because an existing account can have a shorter one. The server checks new ones.
+  const password = field("Password", { type: "password", autocomplete: "new-password" }, `At least ${MIN_PASSWORD_LENGTH} characters for a new account.`);
   return gate(false, progress(0),
     h("div", { class: "tight" }, h("h1", {}, "Create the admin account"),
       h("p", { class: "muted" }, "It manages this server, and you can use it in your TAK app too. If you already added an account in the terminal, enter that one to make it the admin.")),
