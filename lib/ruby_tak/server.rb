@@ -118,7 +118,8 @@ module RubyTAK
           @in_flight_mutex.synchronize { @in_flight_count -= 1 }
         end
 
-        handle_accept(ssl_socket)
+        # VERIFY_PEER fails the handshake on a bad certificate, so one that is present is valid
+        handle_accept(ssl_socket, authenticated: !ssl_socket.peer_cert.nil?)
       end
     end
 
@@ -134,19 +135,26 @@ module RubyTAK
         context = OpenSSL::SSL::SSLContext.new
         context.cert = OpenSSL::X509::Certificate.new(File.read(config.server_crt_path))
         context.key = OpenSSL::PKey::RSA.new(File.read(config.server_key_path))
-        context.verify_mode = OpenSSL::SSL::VERIFY_NONE
+        # Enrolled clients identify themselves with a certificate from our CA. It stays
+        # optional because other clients send an <auth> message instead.
+        context.verify_mode = OpenSSL::SSL::VERIFY_PEER
+        context.ca_file = config.ca_crt_path.to_s
+        context.client_ca = [OpenSSL::X509::Certificate.new(File.read(config.ca_crt_path))]
+        # OpenSSL rejects resumed sessions without this when verifying clients. The
+        # stdlib signature wrongly says Integer.
+        context.session_id_context = "ruby_tak" # steep:ignore ArgumentTypeMismatch
         context
       end
     end
 
-    def handle_accept(socket)
+    def handle_accept(socket, authenticated: false)
       if at_capacity?
         logger.warn("MAX_CONNECTIONS reached, rejecting connection")
         socket.close
         return
       end
 
-      client = Client.new(socket)
+      client = Client.new(socket, authenticated: authenticated)
       client_count = @clients_mutex.synchronize do
         @clients << client
         @clients.size
@@ -180,6 +188,12 @@ module RubyTAK
       logger.debug("RECV: #{client.uid} #{data}")
 
       message = Message.new(data)
+
+      unless client.authenticated? || message.name == "auth"
+        logger.warn("UNAUTHENTICATED: #{client.uid} sent #{message.name} before authenticating")
+        handle_disconnect(client)
+        return
+      end
 
       case message.name
       when "event" then handle_event(client, message)
@@ -216,22 +230,43 @@ module RubyTAK
 
       return handle_ping(client, message) if message.ping?
 
-      if (dest_uids = message.marti_dest_uids)
-        dest_uids.each do |uid|
-          dest_client = @clients_mutex.synchronize { @clients.find { it.uid == uid } }
-          next unless dest_client
-
-          logger.debug("SEND: MARTI: #{dest_client.uid} <- #{message} FROM #{client.uid}")
-          begin
-            dest_client.write(message.to_xml)
-          rescue Errno::EPIPE, Errno::ECONNRESET, IOError, Timeout::Error => e
-            logger.debug("Write failed to #{dest_client.uid}: #{e.class}")
-            handle_disconnect(dest_client)
-          end
-        end
+      if message.marti?
+        send_to_dests(client, message)
       else
         broadcast(message, client)
       end
+    end
+
+    def send_to_dests(client, message)
+      dests = message.marti_dests
+      recipients = authenticated_clients.select { |c| dests.any? { |dest| addressed_to?(c, dest) } }
+      # A reconnected client may still have a dead connection. Clients are in
+      # connection order, so the newest one for each uid wins.
+      recipients = recipients.to_h { [it.uid, it] }.values
+      logger.debug("MARTI: no connected recipient for #{dests} FROM #{client.uid}") if recipients.empty?
+
+      recipients.each do |recipient|
+        logger.debug("SEND: MARTI: #{recipient.uid} <- #{message} FROM #{client.uid}")
+        deliver(recipient, message.to_s)
+      end
+    end
+
+    # Callsigns aren't unique, so they only count when there is no uid
+    def addressed_to?(client, dest)
+      return client.uid == dest[:uid] if dest[:uid]
+
+      !dest[:callsign].nil? && client.callsign == dest[:callsign]
+    end
+
+    def authenticated_clients
+      @clients_mutex.synchronize { @clients.select(&:authenticated?).to_a }
+    end
+
+    def deliver(client, data)
+      client.write(data)
+    rescue IOError, SystemCallError, OpenSSL::SSL::SSLError, Timeout::Error => e
+      logger.debug("Write failed to #{client.uid}: #{e.class}")
+      handle_disconnect(client)
     end
 
     def handle_auth(client, message)
@@ -247,8 +282,7 @@ module RubyTAK
 
       if Users.authenticate?(username, password)
         logger.debug("AUTH: #{client.uid} -> #{username}@#{uid}")
-        client.uid = uid
-        client.username = username
+        client.authenticate!(username: username, uid: uid)
       else
         logger.error("AUTH: #{client.uid} -> #{username} FAILED, incorrect username or password")
         handle_disconnect(client)
@@ -258,28 +292,15 @@ module RubyTAK
 
     def handle_ping(client, _ping)
       logger.debug("PONG: #{client.uid}")
-      begin
-        client.write(MessageBuilder.pong.to_s)
-      rescue Errno::EPIPE, Errno::ECONNRESET, IOError, Timeout::Error => e
-        logger.debug("Write failed to #{client.uid}: #{e.class}")
-        handle_disconnect(client)
-      end
+      deliver(client, MessageBuilder.pong.to_s)
     end
 
     def broadcast(message, source_client)
       data = message.to_s
       logger.debug "BROADCAST: #{source_client.uid} -> #{data}"
 
-      clients_to_broadcast = @clients_mutex.synchronize { @clients.to_a }
-      clients_to_broadcast.each do |client|
-        next if client == source_client
-
-        begin
-          client.write(data)
-        rescue Errno::EPIPE, Errno::ECONNRESET, IOError, Timeout::Error => e
-          logger.debug("Write failed to #{client.uid}: #{e.class}")
-          handle_disconnect(client)
-        end
+      authenticated_clients.each do |client|
+        deliver(client, data) unless client == source_client
       end
     end
   end

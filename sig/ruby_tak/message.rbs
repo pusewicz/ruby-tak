@@ -27,7 +27,7 @@ module RubyTAK
     def event?: () -> bool
     def ping?: () -> bool
     def marti?: () -> bool
-    def marti_dest_uids: () -> Array[String]?
+    def marti_dests: () -> Array[Hash[Symbol, String]]
     def contact: () -> untyped
     def cot: () -> untyped
     def group: () -> untyped
@@ -36,6 +36,7 @@ module RubyTAK
 
     private
 
+    def child_elements: (untyped node) -> Array[untyped]
     def parsed_message: () -> untyped
   end
 end

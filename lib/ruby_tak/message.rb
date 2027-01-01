@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "forwardable"
 require "ox"
 
 # https://gist.github.com/a-f-G-U-C/77fed4e7aea38e27f3c50583e840a35b
@@ -29,17 +30,15 @@ module RubyTAK
     end
 
     def marti?
-      return false unless parsed_message.respond_to?(:detail)
-      return false unless parsed_message.detail.respond_to?(:marti)
-      return false unless parsed_message.detail.marti.nodes.size.positive?
-
-      parsed_message.detail.marti.nodes.filter { it.name == "dest" }.size.positive?
+      marti_dests.any?
     end
 
-    def marti_dest_uids
-      return unless marti?
+    # Attributes of each <dest>, which names a recipient by uid, callsign or both
+    def marti_dests
+      return [] unless parsed_message.respond_to?(:detail)
+      return [] unless parsed_message.detail.respond_to?(:marti)
 
-      parsed_message.detail.marti.nodes.filter { it.name == "dest" }.map { it.attributes[:uid] }
+      child_elements(parsed_message.detail.marti).filter { it.name == "dest" }.map(&:attributes)
     end
 
     def contact
@@ -65,7 +64,7 @@ module RubyTAK
     def ident?
       return false unless parsed_message.respond_to?(:detail)
 
-      (parsed_message.detail.nodes.map(&:name) & IDENT_KEYS).sort == IDENT_KEYS
+      (child_elements(parsed_message.detail).map(&:name) & IDENT_KEYS).sort == IDENT_KEYS
     end
 
     def to_xml
@@ -73,6 +72,11 @@ module RubyTAK
     end
 
     private
+
+    # Skips text and comments, which have no name
+    def child_elements(node)
+      node.nodes.grep(Ox::Element)
+    end
 
     def parsed_message
       @parsed_message ||= begin

@@ -6,15 +6,19 @@ module RubyTAK
     @socket: untyped
     @socket_mutex: Thread::Mutex
     @buffer: String
+    @authenticated: bool
+    @identified: bool
 
-    attr_accessor uid: String?
-    attr_accessor username: String?
+    attr_reader uid: String?
+    attr_reader username: String?
     attr_reader remote_addr: String?
     attr_reader callsign: String?
     attr_reader group: String?
     attr_reader last_activity_at: Time
 
-    def initialize: (untyped socket) -> void
+    def initialize: (untyped socket, ?authenticated: bool) -> void
+    def authenticated?: () -> bool
+    def authenticate!: (username: String?, uid: String?) -> void
     def readpartial: (Integer maxlen) -> String
     def write: (untyped data) -> Integer?
     def close: () -> void

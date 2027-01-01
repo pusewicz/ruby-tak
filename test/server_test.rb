@@ -111,7 +111,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client
     end
@@ -135,7 +135,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     client.instance_variable_set(:@last_activity_at, Time.now - (RubyTAK::Server::CONNECTION_TIMEOUT + 1))
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client
@@ -166,7 +166,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client
     end
@@ -187,7 +187,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
 
     server.send(:handle_disconnect, client)
 
@@ -267,7 +267,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     ping_xml = <<~XML
       <event version="2.0" uid="TEST-ping" type="t-x-c-t" time="2023-02-09T05:34:07.851Z" start="2023-02-09T05:34:07.851Z" stale="2023-02-09T05:34:17.851Z" how="m-g">
         <point lat="0.00000000" lon="0.00000000" hae="0.00000000" ce="9999999" le="9999999"/>
@@ -290,7 +290,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client
     end
@@ -321,11 +321,11 @@ class ServerTest < Minitest::Test
 
     mock_socket1 = Minitest::Mock.new
     mock_socket1.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-    client1 = RubyTAK::Client.new(mock_socket1)
+    client1 = RubyTAK::Client.new(mock_socket1, authenticated: true)
 
     mock_socket2 = Minitest::Mock.new
     mock_socket2.expect :peeraddr, ["AF_INET", 12_346, "localhost", "127.0.0.2"]
-    client2 = RubyTAK::Client.new(mock_socket2)
+    client2 = RubyTAK::Client.new(mock_socket2, authenticated: true)
 
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client1
@@ -354,11 +354,11 @@ class ServerTest < Minitest::Test
 
     mock_socket1 = Minitest::Mock.new
     mock_socket1.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-    client1 = RubyTAK::Client.new(mock_socket1)
+    client1 = RubyTAK::Client.new(mock_socket1, authenticated: true)
 
     mock_socket2 = Minitest::Mock.new
     mock_socket2.expect :peeraddr, ["AF_INET", 12_346, "localhost", "127.0.0.2"]
-    client2 = RubyTAK::Client.new(mock_socket2)
+    client2 = RubyTAK::Client.new(mock_socket2, authenticated: true)
 
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client1
@@ -392,7 +392,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
 
     ident_xml = <<~XML
       <event version="2.0" uid="TEST-UID" type="a-f-G-E-V-C" how="h-e" time="2023-01-24T09:17:49Z" start="2023-01-24T09:17:49Z" stale="2023-01-24T09:19:49Z">
@@ -418,7 +418,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     ping_xml = <<~XML
       <event version="2.0" uid="TEST-ping" type="t-x-c-t" time="2023-02-09T05:34:07.851Z" start="2023-02-09T05:34:07.851Z" stale="2023-02-09T05:34:17.851Z" how="m-g">
         <point lat="0.00000000" lon="0.00000000" hae="0.00000000" ce="9999999" le="9999999"/>
@@ -441,13 +441,13 @@ class ServerTest < Minitest::Test
 
     mock_socket1 = Minitest::Mock.new
     mock_socket1.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-    client1 = RubyTAK::Client.new(mock_socket1)
-    client1.uid = "SENDER-UID"
+    client1 = RubyTAK::Client.new(mock_socket1, authenticated: true)
+    client1.authenticate!(username: "rubytak", uid: "SENDER-UID")
 
     mock_socket2 = Minitest::Mock.new
     mock_socket2.expect :peeraddr, ["AF_INET", 12_346, "localhost", "127.0.0.2"]
-    client2 = RubyTAK::Client.new(mock_socket2)
-    client2.uid = "DEST-UID"
+    client2 = RubyTAK::Client.new(mock_socket2, authenticated: true)
+    client2.authenticate!(username: "rubytak", uid: "DEST-UID")
 
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client1
@@ -519,13 +519,13 @@ class ServerTest < Minitest::Test
 
     mock_socket1 = Minitest::Mock.new
     mock_socket1.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-    client1 = RubyTAK::Client.new(mock_socket1)
-    client1.uid = "SENDER-UID"
+    client1 = RubyTAK::Client.new(mock_socket1, authenticated: true)
+    client1.authenticate!(username: "rubytak", uid: "SENDER-UID")
 
     mock_socket2 = Minitest::Mock.new
     mock_socket2.expect :peeraddr, ["AF_INET", 12_346, "localhost", "127.0.0.2"]
-    client2 = RubyTAK::Client.new(mock_socket2)
-    client2.uid = "DEST-UID"
+    client2 = RubyTAK::Client.new(mock_socket2, authenticated: true)
+    client2.authenticate!(username: "rubytak", uid: "DEST-UID")
 
     server.instance_variable_get(:@clients_mutex).synchronize do
       server.instance_variable_get(:@clients) << client1
@@ -567,7 +567,7 @@ class ServerTest < Minitest::Test
     RubyTAK::Server::MAX_CONNECTIONS.times do
       mock_socket = Minitest::Mock.new
       mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-      client = RubyTAK::Client.new(mock_socket)
+      client = RubyTAK::Client.new(mock_socket, authenticated: true)
       server.instance_variable_get(:@clients_mutex).synchronize do
         server.instance_variable_get(:@clients) << client
       end
@@ -604,7 +604,7 @@ class ServerTest < Minitest::Test
     mock_socket.expect :close, nil
 
     # Call handle_accept which should add client immediately
-    server.send(:handle_accept, mock_socket)
+    server.send(:handle_accept, mock_socket, authenticated: true)
 
     # Client should be added before thread processes
     clients = server.instance_variable_get(:@clients_mutex).synchronize do
@@ -634,7 +634,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
 
     event_xml = <<~XML
       <event version="2.0" uid="TEST-123" type="a-f-G-E-V-C" how="h-e" time="2023-01-24T09:17:49Z" start="2023-01-24T09:17:49Z" stale="2023-01-24T09:19:49Z">
@@ -675,7 +675,7 @@ class ServerTest < Minitest::Test
     mock_socket = Minitest::Mock.new
     mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
 
-    client = RubyTAK::Client.new(mock_socket)
+    client = RubyTAK::Client.new(mock_socket, authenticated: true)
     unknown_xml = "<unknown><data/></unknown>"
 
     server.send(:handle_data, client, unknown_xml)
@@ -689,7 +689,7 @@ class ServerTest < Minitest::Test
     RubyTAK::Server::MAX_CONNECTIONS.times do
       mock_socket = Minitest::Mock.new
       mock_socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
-      client = RubyTAK::Client.new(mock_socket)
+      client = RubyTAK::Client.new(mock_socket, authenticated: true)
       server.instance_variable_get(:@clients_mutex).synchronize do
         server.instance_variable_get(:@clients) << client
       end
@@ -896,5 +896,144 @@ class ServerTest < Minitest::Test
     ensure
       tcp_socket&.close
     end
+  end
+
+  IDENT = <<~XML
+    <event version="2.0" uid="%<uid>s" type="a-f-G-U-C"><detail><contact callsign="%<callsign>s"/><__group name="Cyan"/><takv/></detail></event>
+  XML
+
+  def connect(port, cert: nil, key: nil, session: nil)
+    context = OpenSSL::SSL::SSLContext.new
+    context.verify_mode = OpenSSL::SSL::VERIFY_NONE
+    context.session_cache_mode = OpenSSL::SSL::SSLContext::SESSION_CACHE_CLIENT
+    context.cert = cert
+    context.key = key
+    socket = OpenSSL::SSL::SSLSocket.new(TCPSocket.new("127.0.0.1", port), context)
+    socket.sync_close = true
+    socket.session = session if session
+    socket.connect
+  end
+
+  def connect_as(port, uid, callsign: uid)
+    connect(port).tap do |socket|
+      socket.write(%(<auth><cot username="rubytak" password="password" uid="#{uid}"/></auth>))
+      socket.write(format(IDENT, uid: uid, callsign: callsign))
+      ping(socket)
+    end
+  end
+
+  # The pong proves that the server has handled everything sent before it
+  def ping(socket)
+    socket.write('<event uid="ping" type="t-x-c-t"><detail/></event>')
+    read_until(socket, "takPong")
+  end
+
+  # Returns everything read. Raises if the text doesn't arrive or the server hangs up.
+  def read_until(socket, text)
+    buffer = "".b
+    Timeout.timeout(5) { buffer << socket.readpartial(4096) until buffer.include?(text.b) }
+    buffer.force_encoding(Encoding::UTF_8)
+  end
+
+  def client_certificate(subject: "/CN=test")
+    key = OpenSSL::PKey::RSA.new(2048)
+    csr = OpenSSL::X509::Request.new
+    csr.subject = OpenSSL::X509::Name.parse(subject)
+    csr.public_key = key.public_key
+    csr.sign(key, OpenSSL::Digest.new("SHA256"))
+    [RubyTAK::CertificateAuthority.new.sign_client_csr(csr.to_pem), key]
+  end
+
+  def test_unauthenticated_client_is_disconnected_and_its_event_is_not_relayed
+    with_tls_server do |_server, port|
+      peer = connect_as(port, "PEER")
+      intruder = connect(port)
+      intruder.write('<event uid="INTRUDER" type="a-f-G-U-C"><detail/></event>')
+
+      assert_raises(EOFError) { Timeout.timeout(5) { intruder.readpartial(4096) } }
+      refute_includes ping(peer), "INTRUDER"
+    end
+  end
+
+  def test_unauthenticated_client_receives_nothing
+    with_tls_server do |_server, port|
+      listener = connect(port)
+      sender = connect_as(port, "SENDER")
+      sender.write('<event uid="SECRET" type="a-f-G-U-C"><detail/></event>')
+      ping(sender)
+      listener.write('<auth><cot username="rubytak" password="password" uid="L"/></auth>')
+
+      refute_match(/SECRET|SENDER/, ping(listener))
+    end
+  end
+
+  def test_client_certificate_from_our_ca_authenticates
+    with_tls_server do |_server, port|
+      cert, key = client_certificate
+
+      assert_includes ping(connect(port, cert: cert, key: key)), "takPong"
+    end
+  end
+
+  def test_client_certificate_session_can_be_resumed
+    with_tls_server do |_server, port|
+      cert, key = client_certificate
+      first = connect(port, cert: cert, key: key)
+      ping(first) # TLS 1.3 sends the session after the handshake
+      resumed = connect(port, cert: cert, key: key, session: first.session)
+
+      assert_includes ping(resumed), "takPong"
+      assert_predicate resumed, :session_reused?
+    end
+  end
+
+  def test_client_certificate_from_another_ca_is_rejected
+    with_tls_server do |_server, port|
+      cert, key = client_certificate
+      cert.sign(key, OpenSSL::Digest.new("SHA256"))
+
+      assert_raises(OpenSSL::SSL::SSLError, SystemCallError) { ping(connect(port, cert: cert, key: key)) }
+    end
+  end
+
+  def test_direct_message_by_callsign_arrives_unmodified
+    event = '<event uid="DM" type="b-t-f"><detail><marti><dest callsign="Zoë"/></marti><remarks>two  spaces</remarks></detail></event>'
+    with_tls_server do |_server, port|
+      recipient = connect_as(port, "R", callsign: "Zoë")
+      bystander = connect_as(port, "B")
+      sender = connect_as(port, "S")
+      sender.write(event)
+
+      assert_includes read_until(recipient, "</remarks></detail></event>"), event
+      refute_includes ping(bystander), "two  spaces"
+    end
+  end
+
+  def test_direct_message_goes_to_the_newest_connection_of_a_uid
+    with_tls_server do |_server, port|
+      stale = connect_as(port, "R")
+      current = connect_as(port, "R")
+      sender = connect_as(port, "S")
+      sender.write('<event uid="DM" type="b-t-f"><detail><marti><dest uid="R" callsign="S"/></marti></detail></event>')
+
+      assert_includes read_until(current, 'uid="DM"'), 'uid="DM"'
+      refute_includes ping(stale), 'uid="DM"'
+      refute_includes ping(sender), 'uid="DM"'
+    end
+  end
+
+  def test_tls_write_failure_disconnects_the_recipient_not_the_sender
+    server = create_server
+    socket = Minitest::Mock.new
+    socket.expect :peeraddr, ["AF_INET", 12_345, "localhost", "127.0.0.1"]
+    socket.expect(:write, nil) { raise OpenSSL::SSL::SSLError, "bad write" }
+    socket.expect :close, nil
+    client = RubyTAK::Client.new(socket, authenticated: true)
+    server.instance_variable_get(:@clients) << client
+
+    server.send(:deliver, client, "data")
+
+    assert_empty server.instance_variable_get(:@clients)
+    socket.verify
   end
 end

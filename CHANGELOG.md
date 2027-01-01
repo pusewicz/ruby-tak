@@ -21,8 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without it, they failed with a generic authentication error and nothing in
   the server log.
 
+### Security
+
+- The CoT port now requires authentication. Clients need a certificate signed by
+  the RubyTAK CA (issued by enrollment) or a successful `<auth>` message before
+  they can send or receive events. Previously any TLS client could do both.
+
 ### Fixed
 
+- The `ruby_tak` command from an installed gem now runs; it used to exit
+  silently. The library no longer loads Bundler, so an unrelated Gemfile in the
+  current directory can't break it.
+- Direct messages addressed by callsign are delivered instead of dropped, keep
+  their exact text, and go to a reconnected client's newest connection.
+- Text or comments inside `<detail>` no longer disconnect the sender, and a TLS
+  write failure disconnects the recipient rather than the sender.
 - Pressing Ctrl-C now shuts the server down cleanly (disconnecting clients and
   closing the socket) instead of crashing with an unhandled `Interrupt`
   backtrace.
