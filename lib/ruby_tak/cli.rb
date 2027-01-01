@@ -71,6 +71,7 @@ module RubyTAK
         RubyTAK.configuration.cot_ssl_port = options[:port] if options[:port]
         # systemd and containers stop services with SIGTERM. Treat it like Ctrl-C.
         Signal.trap("TERM") { raise Interrupt }
+        create_missing_certificates
         RubyTAK::Server.start
       when "user"
         manage_users(*args)
@@ -93,6 +94,15 @@ module RubyTAK
     end
 
     private
+
+    # Only on the first start. If just some are missing, someone has to decide what to do.
+    def create_missing_certificates
+      config = RubyTAK.configuration
+      return if [config.ca_key_path, config.ca_crt_path, config.server_key_path, config.server_crt_path].any?(&:exist?)
+
+      generate_ca_certificate
+      generate_server_certificate
+    end
 
     def manage_users(action = nil, username = nil, *groups)
       return list_users if action == "list"

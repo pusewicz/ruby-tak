@@ -11,6 +11,7 @@ module RubyTAK
     class InvalidUser < RubyTAK::Error; end
 
     DEFAULT_GROUP = "__ANON__" # the name TAK Server uses for its default group
+    ADMIN_GROUP = "admin" # may use the web UI
     USERNAME = /\A[\w.@-]{1,64}\z/ # also a certificate CN, which allows 64 characters
     LOGINS = Logins.new
     PBKDF2_ITERATIONS = 210_000 # recommended by OWASP for SHA-512
@@ -54,14 +55,21 @@ module RubyTAK
       all.dig(username, "groups") || [DEFAULT_GROUP]
     end
 
+    def admin?(username)
+      all.dig(username, "groups")&.include?(ADMIN_GROUP) || false
+    end
+
+    # The first user becomes an admin, or nobody could use the web UI
     def add(username, password, groups: [])
       raise InvalidUser, "Username must be 1 to 64 letters, digits or _ . @ -" unless USERNAME.match?(username.to_s)
 
-      user = { **credentials(password), "groups" => normalize(groups) }
+      credentials = credentials(password)
+      groups = normalize(groups)
       edit do |users|
         raise InvalidUser, "User '#{username}' already exists" if users.key?(username)
 
-        users.merge(username.to_s => user)
+        groups |= [ADMIN_GROUP] if users.empty?
+        users.merge(username.to_s => { **credentials, "groups" => groups })
       end
     end
 
@@ -124,7 +132,7 @@ module RubyTAK
       groups.empty? ? [DEFAULT_GROUP] : groups.uniq
     end
 
-    module_function :authenticate?, :login?, :record_certificate, :certificate?, :exist?, :groups, :add, :change_password,
+    module_function :authenticate?, :login?, :record_certificate, :certificate?, :exist?, :groups, :admin?, :add, :change_password,
                     :change_groups, :remove, :all, :change, :edit, :credentials, :digest, :normalize
   end
 end

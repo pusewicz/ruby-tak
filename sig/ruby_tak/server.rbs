@@ -19,8 +19,10 @@ module RubyTAK
 
     def self.start: () -> void
 
-    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?missions: Missions, ?data_package_server: HTTPSServer) -> void
+    def initialize: (?logger: ::Logger, ?enrollment_server: HTTPSServer, ?missions: Missions, ?data_package_server: HTTPSServer, ?admin_server: HTTPSServer) -> void
     def start: () -> void
+    def clients: () -> Array[Client]
+    def disconnect: (Array[Client] clients) -> void
 
     private
 

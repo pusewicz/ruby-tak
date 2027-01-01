@@ -20,6 +20,9 @@ module RubyTAK
         # Clients probe the port or refuse the certificate all the time. WEBrick
         # logs a backtrace for that, which hides what happened.
         text = "TLS handshake failed: the client hung up or refused the certificate (#{text.lines.first.to_s.strip})" if text.include?("SSL_accept")
+        # Browsers do this whenever they close a connection
+        return self if text.include?("SSL_read: unexpected eof")
+
         @logger.info(text)
         self
       end

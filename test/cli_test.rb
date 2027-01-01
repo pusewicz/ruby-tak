@@ -6,6 +6,8 @@ class CLITest < Minitest::Test
   def setup
     @cli = RubyTAK::CLI.new
     RubyTAK.instance_variable_set(:@configuration, RubyTAK::Configuration.new)
+    # Keeps `server` from creating certificates that change how other tests behave
+    @cli.define_singleton_method(:create_missing_certificates) { nil }
   end
 
   def test_port_option_sets_configuration
@@ -305,7 +307,7 @@ class CLITest < Minitest::Test
       run_user("add", "alice", "Red", "Blue", input: "s3cret\n")
 
       assert RubyTAK::Users.authenticate?("alice", "s3cret")
-      assert_equal "alice\tRed, Blue\n", run_user("list")
+      assert_equal "alice\tRed, Blue, admin\n", run_user("list")
     end
   end
 
@@ -351,6 +353,27 @@ class CLITest < Minitest::Test
       output = capture_io { assert_raises(SystemExit) { @cli.run(%w[server]) } }.first
 
       assert_match(/Error: Address already in use/, output)
+    end
+  end
+
+  def test_first_server_start_creates_the_certificates
+    Dir.mktmpdir do |dir|
+      RubyTAK.configuration.stub :certs_dir, Pathname.new(dir) do
+        RubyTAK::Server.stub(:start, nil) { capture_io { RubyTAK::CLI.new.run(%w[server]) } }
+
+        assert_equal 4, Dir.children(dir).size
+      end
+    end
+  end
+
+  def test_server_start_leaves_an_incomplete_set_of_certificates_alone
+    Dir.mktmpdir do |dir|
+      RubyTAK.configuration.stub :certs_dir, Pathname.new(dir) do
+        RubyTAK.configuration.ca_crt_path.write("mine")
+        RubyTAK::Server.stub(:start, nil) { capture_io { RubyTAK::CLI.new.run(%w[server]) } }
+
+        assert_equal [RubyTAK.configuration.ca_crt], Dir.children(dir)
+      end
     end
   end
 

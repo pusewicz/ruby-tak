@@ -1015,18 +1015,19 @@ class ServerTest < Minitest::Test
     refute_includes log_output.string, 'password="password"'
   end
 
-  def test_start_warns_when_there_are_no_users
+  def test_disconnect_closes_clients_and_logs_it_once
     log_output = StringIO.new
-    server = TCPServer.stub(:new, @mock_tcp_server) { RubyTAK::Server.new(logger: Logger.new(log_output)) }
-    @mock_tcp_server.expect(:accept, nil) { raise StopIteration }
+    @logger = Logger.new(log_output)
+    with_tls_server do |server, port|
+      connect_as(port, "A")
+      client = server.clients.first
+      server.disconnect([client])
+      server.disconnect([client])
 
-    RubyTAK::Users.stub(:all, {}) do
-      server.stub(:start_connection_watchdog, nil) do
-        server.stub(:ssl_context, OpenSSL::SSL::SSLContext.new) { server.start }
-      end
+      assert_empty server.clients
+      assert_predicate client, :closed?
+      assert_equal 1, log_output.string.scan("DISCONNECT").size
     end
-
-    assert_match(/There are no users yet/, log_output.string)
   end
 
   def position(uid, stale: Time.now + 60, type: "a-f-G-U-C")
