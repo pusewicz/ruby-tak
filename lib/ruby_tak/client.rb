@@ -5,9 +5,12 @@ require "timeout"
 
 module RubyTAK
   class Client
-    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at
+    class TooSlow < RubyTAK::Error; end
+
+    attr_reader :uid, :username, :remote_addr, :callsign, :group, :last_activity_at, :position
 
     MAX_BUFFER_SIZE = 1024 * 1024 # 1MB
+    MAX_OUTBOX_SIZE = 4 * 1024 * 1024 # 4MB
     WRITE_TIMEOUT = 5 # seconds
 
     def initialize(socket)
@@ -17,22 +20,54 @@ module RubyTAK
       @uid = "__ANONYMOUS-#{SecureRandom.hex(6)}-#{@remote_addr}"
       @last_activity_at = Time.now
       @buffer = "".b
+      @outbox = Queue.new
+      @outbox_size = 0
+      @outbox_mutex = Mutex.new
       @authenticated = false
       @identified = false
+      @access_groups = [] #: Array[String]
     end
 
     def authenticated?
       @authenticated
     end
 
-    def authenticate!(username:, uid: nil)
+    def authenticate!(username:, uid: nil, groups: [Users::DEFAULT_GROUP])
       @username = username
       @uid = uid if uid && !@identified
+      @access_groups = groups
       @authenticated = true
+    end
+
+    # Groups assigned to the user on the server. Not to be confused with #group,
+    # the team color that the client picks for itself.
+    def shares_group?(other)
+      access_groups.intersect?(other.access_groups)
     end
 
     def readpartial(maxlen)
       @socket.readpartial(maxlen)
+    end
+
+    # Queues a message for the writer thread, so that a slow client never holds up
+    # the sender. Raises TooSlow if the client has fallen too far behind.
+    def deliver(message)
+      data = message.to_s
+      @outbox_mutex.synchronize do
+        return if @outbox.closed?
+        raise TooSlow if @outbox_size + data.bytesize > MAX_OUTBOX_SIZE
+
+        @outbox_size += data.bytesize
+        @outbox << data
+      end
+    end
+
+    # Writes queued messages until the client is closed
+    def run_writer
+      while (data = @outbox.pop)
+        write(data)
+        @outbox_mutex.synchronize { @outbox_size -= data.bytesize }
+      end
     end
 
     def write(data)
@@ -40,6 +75,10 @@ module RubyTAK
     end
 
     def close
+      @outbox_mutex.synchronize do
+        @outbox.clear
+        @outbox.close
+      end
       @socket_mutex.synchronize { @socket.close }
     end
 
@@ -57,6 +96,11 @@ module RubyTAK
       @callsign = event.contact&.attributes&.fetch(:callsign, nil)
       @group = event.group&.attributes&.fetch(:name, nil)
       @uid = uid
+    end
+
+    # Remembers where the client is, to show it to clients that connect later
+    def track(event)
+      @position = event if event.position? && event.attributes[:uid] == @uid
     end
 
     def extract_messages(data)
@@ -78,5 +122,9 @@ module RubyTAK
 
       messages
     end
+
+    protected
+
+    attr_reader :access_groups
   end
 end

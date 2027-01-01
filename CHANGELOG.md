@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Clients see where everyone is as soon as they connect, and are told when
+  someone disconnects.
+- Users can be assigned to groups (`ruby_tak user groups USERNAME [GROUP...]`)
+  and only exchange events with users they share a group with. Everyone is in
+  the same group by default.
 - RBS type signatures for `lib/` (`sig/`), checked with Steep and verified
   against the test suite at runtime with `rbs/test`. `./bin/rake` now fails on
   an undeclared method, a signature mismatch, or a signature that disagrees
@@ -39,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ruby_tak` command from an installed gem now runs; it used to exit
   silently. The library no longer loads Bundler, so an unrelated Gemfile in the
   current directory can't break it.
+- A slow client no longer delays delivery to the others. One that falls 4 MB
+  behind is disconnected.
 - Direct messages addressed by callsign are delivered instead of dropped, keep
   their exact text, and go to a reconnected client's newest connection.
 - Text or comments inside `<detail>` no longer disconnect the sender, and a TLS

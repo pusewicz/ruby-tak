@@ -1,11 +1,19 @@
 module RubyTAK
   class Client
+    class TooSlow < RubyTAK::Error
+    end
+
     MAX_BUFFER_SIZE: Integer
+    MAX_OUTBOX_SIZE: Integer
     WRITE_TIMEOUT: Integer
 
     @socket: untyped
     @socket_mutex: Thread::Mutex
     @buffer: String
+    @outbox: Thread::Queue
+    @outbox_size: Integer
+    @outbox_mutex: Thread::Mutex
+    @access_groups: Array[String]
     @authenticated: bool
     @identified: bool
 
@@ -15,15 +23,22 @@ module RubyTAK
     attr_reader callsign: String?
     attr_reader group: String?
     attr_reader last_activity_at: Time
+    attr_reader position: Message?
 
     def initialize: (untyped socket) -> void
     def authenticated?: () -> bool
-    def authenticate!: (username: String?, ?uid: String?) -> void
+    def authenticate!: (username: String?, ?uid: String?, ?groups: Array[String]) -> void
     def readpartial: (Integer maxlen) -> String
+    def shares_group?: (Client other) -> bool
+    def deliver: (String message) -> void
+    def run_writer: () -> void
+    def track: (Message event) -> void
     def write: (untyped data) -> Integer?
     def close: () -> void
     def touch: () -> Time
     def user=: (Message event) -> String?
     def extract_messages: (String data) -> Array[String]
+
+    attr_reader access_groups: Array[String]
   end
 end

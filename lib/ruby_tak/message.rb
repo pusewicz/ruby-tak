@@ -2,6 +2,7 @@
 
 require "forwardable"
 require "ox"
+require "time"
 
 # https://gist.github.com/a-f-G-U-C/77fed4e7aea38e27f3c50583e840a35b
 
@@ -27,6 +28,17 @@ module RubyTAK
       return false unless event?
 
       parsed_message.attributes[:type] == "t-x-c-t"
+    end
+
+    # Where someone or something is, as opposed to chat, alerts, control messages etc.
+    def position?
+      event? && attributes[:type].to_s.start_with?("a-")
+    end
+
+    def stale?(now = Time.now)
+      Time.iso8601(attributes[:stale].to_s) < now
+    rescue ArgumentError
+      true
     end
 
     def marti?
